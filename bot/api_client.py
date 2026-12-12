@@ -13,7 +13,9 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 API = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/") + "/api"
 COMPANY = os.getenv("BOT_COMPANY_ID", "cement-demo")
 
-_client = httpx.AsyncClient(timeout=60)
+# when the backend has WEB_PIN set, every /api call needs it as X-PIN
+_PIN = os.getenv("WEB_PIN", "")
+_client = httpx.AsyncClient(timeout=60, headers={"X-PIN": _PIN} if _PIN else None)
 
 
 class ApiError(RuntimeError):
@@ -39,6 +41,17 @@ async def config() -> dict:
 
 async def record_schema() -> dict:
     return await _call("GET", "/record-schema")
+
+
+async def check_record(values: dict) -> list[dict]:
+    """Plausibility warnings vs. this line's history (Gio Claude's /records/check).
+    Returns [] while the endpoint doesn't exist yet, so the bot keeps working."""
+    try:
+        return (await _call("POST", "/records/check", json={"values": values})).get("warnings", [])
+    except ApiError as e:
+        if e.status in (404, 405, 501):
+            return []
+        raise
 
 
 async def create_record(values: dict, *, raw_text: str, author: str) -> dict:

@@ -30,7 +30,17 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("bot")
 
-DIRECTOR = os.getenv("DIRECTOR_PHONE", "").lstrip("+").replace(" ", "")
+def _phone(s: str) -> str:
+    return s.strip().lstrip("+").replace(" ", "")
+
+
+DIRECTOR = _phone(os.getenv("DIRECTOR_PHONE", ""))
+# who may send shift reports; empty = anyone (fine for the Meta test number, which allows 5 phones anyway)
+OPERATORS = {_phone(p) for p in os.getenv("OPERATOR_PHONES", "").split(",") if p.strip()}
+
+
+def allowed(phone: str) -> bool:
+    return not OPERATORS or phone in OPERATORS or phone == DIRECTOR
 
 RECORD_BUTTONS = [("rec:ok", "✅ დადასტურება"), ("rec:edit", "✏️ შესწორება"), ("rec:cancel", "✖ გაუქმება")]
 
@@ -59,7 +69,9 @@ async def parse_into_draft(phone: str, text: str | None, media: list | None) -> 
         await wa.send_text(phone, parser.question_for(result["missing"][0], schema))
         return
     config = await api.config()
-    await wa.send_buttons(phone, texts.record_summary(draft["values"], config), RECORD_BUTTONS)
+    # plausibility check against this line's history ("410 or 4100?"): the human factor of challenge #1
+    warnings = await api.check_record(draft["values"])
+    await wa.send_buttons(phone, texts.record_summary(draft["values"], config, warnings), RECORD_BUTTONS)
 
 
 async def confirm(phone: str, author: str) -> None:
@@ -82,7 +94,7 @@ async def notify_director(result: dict) -> None:
         log.warning("DIRECTOR_PHONE not set; %d alerts not sent", len(result["alerts"]))
         return
     for a in result["alerts"]:
-        if a["kind"] == "norm":
+        if a["kind"] != "stock":  # norm + meter mismatch; stock alerts go with their purchase request
             await wa.send_text(DIRECTOR, texts.alert(a))
     stock_alerts = [a["message"] for a in result["alerts"] if a["kind"] == "stock"]
     for pr in result["purchase_requests"]:
@@ -115,6 +127,10 @@ async def answer_question(phone: str, question: str) -> None:
 
 async def handle_message(msg: dict, name: str) -> None:
     phone, kind = msg["from"], msg.get("type")
+    if not allowed(phone):
+        log.warning("message from unknown number %s ignored", phone)
+        await wa.send_text(phone, texts.NOT_ALLOWED)
+        return
     try:
         if kind == "text":
             await handle_text(phone, msg["text"]["body"].strip(), name)

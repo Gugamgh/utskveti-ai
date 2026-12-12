@@ -11,6 +11,7 @@ venv/
 # --- Node / web ---
 node_modules/
 web/dist/
+web/.vite/
 *.tsbuildinfo
 npm-debug.log*
 
