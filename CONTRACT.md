@@ -19,7 +19,7 @@ All numbers (metrics, GEL impact, stock) come from deterministic Python in `back
   "industry": "ცემენტი",
   "currency": "GEL",
   "lines":    [{ "id": "mill_2", "name": "წისქვილი 2", "aliases": ["მეორე წისქვილი"] }],
-  "products": [{ "id": "m500", "name": "M500", "unit": "ტ", "aliases": ["500"] }],
+  "products": [{ "id": "m500", "name": "CEM I 42.5R", "unit": "ტ", "aliases": ["M500", "500"] }],
   "shifts":   [{ "id": "night", "name": "ღამის ცვლა", "start": "00:00", "end": "08:00", "aliases": ["ღამე"] }],
   "materials": [{ "id": "gypsum", "name": "თაბაშირი", "unit": "ტ",
                   "price_gel": 60, "stock_min": 300, "reorder_qty": 1000 }],
@@ -91,7 +91,7 @@ Examples: `backend/app/seed_configs/cement-demo.json`, `cable-demo.json`.
 // OrderIn  (POST /orders)  — product accepts id, name or alias
 { "customer": "შპს „ბეტა ბეტონი“", "product": "m500", "qty": 12600, "due_date": "2026-12-15" }
 // Order
-{ "id": 2, "company_id": "...", "customer": "...", "product": "m500", "product_name": "M500", "qty": 12600,
+{ "id": 2, "company_id": "...", "customer": "...", "product": "m500", "product_name": "CEM I 42.5R", "qty": 12600,
   "unit": "ტ", "due_date": "2026-12-15", "created_at": "...", "produced_qty": 11619.2, "progress_pct": 92.2,
   "status": "open|in_progress|done|late" }
 // produced_qty is computed, not stored: confirmed output of that product with shift_date ≥ the order's
