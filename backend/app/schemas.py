@@ -135,7 +135,7 @@ class CompanySummary(BaseModel):
 
 # ---------------------------------------------------------------- records
 
-Source = Literal["telegram", "web", "import"]
+Source = Literal["whatsapp", "web", "import"]
 
 
 class RecordIn(BaseModel):

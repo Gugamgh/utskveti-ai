@@ -1,7 +1,7 @@
 import { api, num } from '../api.js'
 import usePoll from '../usePoll.js'
 
-const SOURCE = { telegram: 'Telegram', web: 'ვები', import: 'იმპორტი' }
+const SOURCE = { whatsapp: 'WhatsApp', web: 'ვები', import: 'იმპორტი' }
 
 export default function Records({ cid }) {
   const { data, error } = usePoll(async () => {

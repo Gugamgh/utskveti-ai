@@ -18,8 +18,10 @@ SYSTEM = """შენ ხარ ქარხნის ცვლის ჟურ�
 - დააბრუნე მხოლოდ JSON მოცემული სქემით.
 - ref/enum ველებში დააბრუნე მხოლოდ ჩამოთვლილი id/მნიშვნელობა (aliases აღწერაშია).
 - რიცხვები დააბრუნე რიცხვად, ერთეულის გარეშე. "1 საათი" -> 1, "ნახევარი საათი" -> 0.5.
-- რაც შეტყობინებაში არ წერია, ის ველი საერთოდ არ ჩასვა. არაფერი მოიგონო და არ გამოთვალო.
-- თუ უკვე არსებული მნიშვნელობები მოგეცა, ახალი შეტყობინება მათ ავსებს ან ასწორებს.
+- დააბრუნე მხოლოდ ის ველები, რაც ახალ შეტყობინებაშია. რაც არ წერია, საერთოდ არ ჩასვა.
+  არაფერი მოიგონო და არ გამოთვალო.
+- „უკვე ჩაწერილი“ მნიშვნელობები მხოლოდ კონტექსტია: არ გაიმეორო, თუ ოპერატორი მათ არ ასწორებს.
+- თუ ბოტმა კონკრეტული ველი იკითხა და პასუხი მხოლოდ რიცხვია (მაგ. „19“), ის იმ ველს ეკუთვნის.
 """
 
 
@@ -32,13 +34,16 @@ def parse_message(text: str | None, record_schema: dict, *, existing: dict[str, 
                   media: list | None = None) -> dict[str, Any]:
     """Returns {"values": {...merged...}, "missing": [required keys still empty]}.
 
+    Gemini returns only the fields in the new message; merging with `existing` happens here.
     `media` = extra parts from ai.gemini.audio_part / image_part (voice note, photo of a paper log).
     """
     existing = existing or {}
+    asked = next((k for k in record_schema.get("required", []) if existing and k not in existing), None)
     prompt = (
         f"დღეს: {date.today().isoformat()}\n"
-        f"უკვე არსებული მნიშვნელობები: {json.dumps(existing, ensure_ascii=False)}\n"
-        f"ოპერატორის შეტყობინება: {text or '(იხ. თანდართული ფაილი)'}"
+        f"უკვე ჩაწერილი (კონტექსტი): {json.dumps(existing, ensure_ascii=False)}\n"
+        + (f"ბოტმა ბოლოს იკითხა ველი: {asked}\n" if asked else "")
+        + f"ოპერატორის ახალი შეტყობინება: {text or '(იხ. თანდართული ფაილი)'}"
     )
     contents = [prompt, *(media or [])]
     parsed = generate_json(contents, system=SYSTEM, schema=_optional(record_schema)) or {}

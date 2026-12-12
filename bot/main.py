@@ -1,196 +1,223 @@
-"""Telegram bot.  python -m bot.main   (run from the repo root, backend must be running)
+"""WhatsApp bot (Meta Cloud API webhook).
+
+    .venv/Scripts/python -m uvicorn bot.main:app --port 8001     (repo root; backend must be running)
+    cloudflared tunnel --url http://localhost:8001                (public HTTPS URL for Meta's webhook)
 
 Operators: free text / voice -> AI parser -> missing fields asked -> ✅ confirm -> backend.
-Director (DIRECTOR_CHAT_ID): gets alerts + purchase approvals, /report, /ask, plain text = question.
-Uses long polling, so no public URL is needed.
+Director (DIRECTOR_PHONE): gets alerts + purchase approvals; "ანგარიში" = daily report; any other text = question.
+WhatsApp only delivers free-form messages within 24 h of the user's last message, so the director must
+write to the bot once before the demo.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 import os
-from datetime import datetime, time
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import (Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler,
-                          filters)
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.responses import PlainTextResponse
 
 from ai import parser
 from ai.gemini import AIUnavailable, audio_part
 
 from . import api_client as api
 from . import texts
+from . import whatsapp as wa
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("bot")
 
-DIRECTOR = int(os.getenv("DIRECTOR_CHAT_ID") or 0)
+DIRECTOR = os.getenv("DIRECTOR_PHONE", "").lstrip("+").replace(" ", "")
 
-CONFIRM_KB = InlineKeyboardMarkup([[
-    InlineKeyboardButton("✅ დადასტურება", callback_data="rec:ok"),
-    InlineKeyboardButton("✏️ შესწორება", callback_data="rec:edit"),
-    InlineKeyboardButton("✖", callback_data="rec:cancel"),
-]])
+RECORD_BUTTONS = [("rec:ok", "✅ დადასტურება"), ("rec:edit", "✏️ შესწორება"), ("rec:cancel", "✖ გაუქმება")]
 
-
-def _pr_kb(pid: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([[
-        InlineKeyboardButton("დამტკიცება", callback_data=f"pr:approve:{pid}"),
-        InlineKeyboardButton("უარყოფა", callback_data=f"pr:reject:{pid}"),
-    ]])
-
-
-def _is_director(update: Update) -> bool:
-    return bool(DIRECTOR) and update.effective_chat.id == DIRECTOR
-
-
-# ---------------------------------------------------------------- commands
-
-async def start(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(texts.START)
-
-
-async def myid(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(f"chat id: {update.effective_chat.id}")
-
-
-async def report(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(texts.daily_report(await api.daily_report()))
-
-
-async def ask(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    question = " ".join(context.args) if context.args is not None else update.message.text
-    if not question:
-        await update.message.reply_text("დაწერეთ კითხვა: /ask რატომ გაიზარდა ხარჯი ამ კვირაში?")
-        return
-    await update.message.chat.send_action("typing")
-    await update.message.reply_text((await api.ask(question))["answer"])
+# in-memory state is enough for the demo: phone -> {"values": {...}, "raw": [...]}
+drafts: dict[str, dict] = {}
+_seen: set[str] = set()  # Meta may deliver the same message twice
 
 
 # ---------------------------------------------------------------- operator flow
 
-async def _parse(update: Update, context: ContextTypes.DEFAULT_TYPE, text: str | None, media: list | None) -> None:
-    draft = context.user_data.setdefault("draft", {"values": {}, "raw": []})
+async def parse_into_draft(phone: str, text: str | None, media: list | None) -> None:
+    draft = drafts.setdefault(phone, {"values": {}, "raw": []})
     schema = await api.record_schema()
-    await update.message.chat.send_action("typing")
     try:
         result = await asyncio.to_thread(parser.parse_message, text, schema, existing=draft["values"], media=media)
     except AIUnavailable as e:
-        await update.message.reply_text(f"AI ჯერ არ არის ჩართული: {e}")
+        await wa.send_text(phone, f"AI ჯერ არ არის ჩართული: {e}")
         return
-    except Exception:
+    except Exception as e:
         log.exception("parse failed")
-        await update.message.reply_text(texts.AI_ERROR)
+        await wa.send_text(phone, texts.AI_LIMIT if "RESOURCE_EXHAUSTED" in str(e) else texts.AI_ERROR)
         return
     draft["values"] = result["values"]
-    draft["raw"].append(text or "[voice]")
+    draft["raw"].append(text or "[ხმოვანი]")
     if result["missing"]:
-        await update.message.reply_text(parser.question_for(result["missing"][0], schema))
+        await wa.send_text(phone, parser.question_for(result["missing"][0], schema))
         return
     config = await api.config()
-    await update.message.reply_text(texts.record_summary(draft["values"], config), reply_markup=CONFIRM_KB)
+    await wa.send_buttons(phone, texts.record_summary(draft["values"], config), RECORD_BUTTONS)
 
 
-async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if _is_director(update) and "draft" not in context.user_data:
-        await ask(update, context)
-        return
-    await _parse(update, context, update.message.text, None)
-
-
-async def on_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    f = await update.message.voice.get_file()
-    data = bytes(await f.download_as_bytearray())
-    await _parse(update, context, None, [audio_part(data, update.message.voice.mime_type or "audio/ogg")])
-
-
-async def on_record_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    q = update.callback_query
-    await q.answer()
-    action = q.data.split(":")[1]
-    draft = context.user_data.get("draft")
+async def confirm(phone: str, author: str) -> None:
+    draft = drafts.get(phone)
     if not draft:
-        await q.edit_message_reply_markup(None)
+        await wa.send_text(phone, texts.NO_DRAFT)
         return
-    if action == "edit":
-        await q.message.reply_text(texts.EDIT_PROMPT)
-        return
-    if action == "cancel":
-        context.user_data.pop("draft", None)
-        await q.edit_message_text(texts.CANCELLED)
-        return
-    author = q.from_user.full_name
     try:
         result = await api.create_record(draft["values"], raw_text="\n".join(draft["raw"]), author=author)
     except api.ApiError as e:
-        await q.message.reply_text(f"ვერ შევინახე: {e.detail}")
+        await wa.send_text(phone, f"ვერ შევინახე: {e.detail}")
         return
-    context.user_data.pop("draft", None)
-    await q.edit_message_text(q.message.text + "\n\n" + texts.SAVED)
-    await _notify_director(context, result)
+    drafts.pop(phone, None)
+    await wa.send_text(phone, texts.SAVED)
+    await notify_director(result)
 
 
-async def _notify_director(context: ContextTypes.DEFAULT_TYPE, result: dict) -> None:
+async def notify_director(result: dict) -> None:
     if not DIRECTOR:
-        log.warning("DIRECTOR_CHAT_ID not set; %d alerts not sent", len(result["alerts"]))
+        log.warning("DIRECTOR_PHONE not set; %d alerts not sent", len(result["alerts"]))
         return
     for a in result["alerts"]:
         if a["kind"] == "norm":
-            await context.bot.send_message(DIRECTOR, texts.alert(a))
-    stock_alerts = {a["message"] for a in result["alerts"] if a["kind"] == "stock"}
+            await wa.send_text(DIRECTOR, texts.alert(a))
+    stock_alerts = [a["message"] for a in result["alerts"] if a["kind"] == "stock"]
     for pr in result["purchase_requests"]:
         msg = "\n".join([*stock_alerts, texts.purchase_request(pr)])
-        await context.bot.send_message(DIRECTOR, msg, reply_markup=_pr_kb(pr["id"]))
+        await wa.send_buttons(DIRECTOR, msg, [(f"pr:approve:{pr['id']}", "დამტკიცება"),
+                                              (f"pr:reject:{pr['id']}", "უარყოფა")])
 
 
 # ---------------------------------------------------------------- director
 
-async def on_purchase_button(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
-    q = update.callback_query
-    await q.answer()
-    _, decision, pid = q.data.split(":")
+async def decide_purchase(phone: str, decision: str, pid: str) -> None:
     try:
         pr = await api.decide_purchase(int(pid), decision)
     except api.ApiError as e:
-        await q.message.reply_text(f"ვერ მოხერხდა: {e.detail}")
+        await wa.send_text(phone, f"ვერ მოხერხდა: {e.detail}")
         return
     label = "✅ დამტკიცებულია" if pr["status"] == "approved" else "✖ უარყოფილია"
-    await q.edit_message_text(q.message.text + f"\n\n{label}")
+    await wa.send_text(phone, f"{texts.purchase_request(pr)}\n{label}")
 
 
-async def send_daily_report(context: ContextTypes.DEFAULT_TYPE) -> None:
-    if DIRECTOR:
-        await context.bot.send_message(DIRECTOR, texts.daily_report(await api.daily_report()))
+async def send_report(phone: str) -> None:
+    await wa.send_text(phone, texts.daily_report(await api.daily_report()))
 
 
-async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
-    log.exception("handler error", exc_info=context.error)
-    if isinstance(update, Update) and update.effective_message:
-        await update.effective_message.reply_text("შეცდომა მოხდა, სცადეთ თავიდან.")
+async def answer_question(phone: str, question: str) -> None:
+    await wa.send_text(phone, (await api.ask(question))["answer"])
 
 
-def main() -> None:
-    token = os.getenv("TELEGRAM_BOT_TOKEN")
-    if not token:
-        raise SystemExit("TELEGRAM_BOT_TOKEN is not set (.env)")
-    app = Application.builder().token(token).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("myid", myid))
-    app.add_handler(CommandHandler("report", report))
-    app.add_handler(CommandHandler("ask", ask))
-    app.add_handler(CallbackQueryHandler(on_record_button, pattern=r"^rec:"))
-    app.add_handler(CallbackQueryHandler(on_purchase_button, pattern=r"^pr:"))
-    app.add_handler(MessageHandler(filters.VOICE, on_voice))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
-    app.add_error_handler(on_error)
+# ---------------------------------------------------------------- routing
 
+async def handle_message(msg: dict, name: str) -> None:
+    phone, kind = msg["from"], msg.get("type")
+    try:
+        if kind == "text":
+            await handle_text(phone, msg["text"]["body"].strip(), name)
+        elif kind == "interactive" and msg["interactive"].get("type") == "button_reply":
+            await handle_button(phone, msg["interactive"]["button_reply"]["id"], name)
+        elif kind == "audio":
+            audio = msg["audio"]
+            data = await wa.download_media(audio["id"])
+            mime = audio.get("mime_type", "audio/ogg").split(";")[0]
+            await parse_into_draft(phone, None, [audio_part(data, mime)])
+        else:
+            await wa.send_text(phone, texts.UNSUPPORTED)
+    except Exception:
+        log.exception("handler error for %s", phone)
+        await wa.send_text(phone, texts.ERROR)
+
+
+async def handle_text(phone: str, text: str, name: str) -> None:
+    word = text.lower()
+    if word in texts.HELP_WORDS:
+        await wa.send_text(phone, texts.HELP)
+    elif word in texts.REPORT_WORDS:
+        await send_report(phone)
+    elif word in texts.CANCEL_WORDS:
+        drafts.pop(phone, None)
+        await wa.send_text(phone, texts.CANCELLED)
+    elif phone == DIRECTOR and phone not in drafts:
+        await answer_question(phone, text)
+    else:
+        await parse_into_draft(phone, text, None)
+
+
+async def handle_button(phone: str, button_id: str, name: str) -> None:
+    parts = button_id.split(":")
+    if parts[0] == "rec":
+        if parts[1] == "ok":
+            await confirm(phone, name)
+        elif parts[1] == "edit":
+            await wa.send_text(phone, texts.EDIT_PROMPT)
+        else:
+            drafts.pop(phone, None)
+            await wa.send_text(phone, texts.CANCELLED)
+    elif parts[0] == "pr" and phone == DIRECTOR:
+        await decide_purchase(phone, parts[1], parts[2])
+
+
+# ---------------------------------------------------------------- daily report
+
+async def daily_report_loop() -> None:
     hh, mm = map(int, os.getenv("DAILY_REPORT_TIME", "18:00").split(":"))
-    app.job_queue.run_daily(send_daily_report, time(hh, mm, tzinfo=datetime.now().astimezone().tzinfo))
+    while True:
+        now = datetime.now()
+        nxt = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if nxt <= now:
+            nxt += timedelta(days=1)
+        await asyncio.sleep((nxt - now).total_seconds())
+        if DIRECTOR:
+            try:
+                await send_report(DIRECTOR)
+            except Exception:
+                log.exception("daily report failed")
 
-    log.info("bot started (company=%s, director=%s)", api.COMPANY, DIRECTOR or "-")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(daily_report_loop())
+    log.info("WhatsApp bot ready (company=%s, director=%s, dry_run=%s)", api.COMPANY, DIRECTOR or "-", wa.DRY_RUN)
+    yield
+    task.cancel()
 
 
-if __name__ == "__main__":
-    main()
+app = FastAPI(title="U-TSKVETA WhatsApp bot", lifespan=lifespan)
+
+
+@app.get("/webhook")
+def verify(request: Request) -> PlainTextResponse:
+    """Meta calls this once when you save the webhook URL in the app dashboard."""
+    q = request.query_params
+    if q.get("hub.mode") == "subscribe" and wa.VERIFY_TOKEN and q.get("hub.verify_token") == wa.VERIFY_TOKEN:
+        return PlainTextResponse(q.get("hub.challenge", ""))
+    raise HTTPException(403, "verify token mismatch")
+
+
+@app.post("/webhook")
+async def receive(request: Request, background: BackgroundTasks) -> dict:
+    raw = await request.body()
+    if not wa.signature_ok(raw, request.headers.get("X-Hub-Signature-256")):
+        raise HTTPException(401, "bad signature")
+    body = await request.json()
+    for entry in body.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value", {})
+            names = {c["wa_id"]: c.get("profile", {}).get("name", c["wa_id"]) for c in value.get("contacts", [])}
+            for msg in value.get("messages", []):  # status updates (sent/read) have no "messages"
+                if msg["id"] in _seen:
+                    continue
+                _seen.add(msg["id"])
+                # answer Meta immediately; Gemini takes a few seconds and slow webhooks get retried
+                background.add_task(handle_message, msg, names.get(msg["from"], msg["from"]))
+    return {"ok": True}
+
+
+@app.get("/outbox")
+def outbox() -> list[dict]:
+    """Dry-run only: the last outgoing messages."""
+    return list(wa.OUTBOX)

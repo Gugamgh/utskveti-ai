@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-from functools import cache
 from pathlib import Path
 from typing import Any, Callable
 
@@ -13,15 +12,15 @@ from google.genai import types
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
 
 class AIUnavailable(RuntimeError):
     pass
 
 
-@cache
 def client() -> genai.Client:
+    """New client per call: a cached one gets closed by the SDK between server requests."""
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise AIUnavailable("GEMINI_API_KEY is not set (.env)")
@@ -37,7 +36,8 @@ def generate_json(prompt: str | list, *, system: str, schema: dict | None = None
         response_mime_type="application/json",
         response_json_schema=schema,
     )
-    resp = client().models.generate_content(model=MODEL, contents=prompt, config=config)
+    c = client()
+    resp = c.models.generate_content(model=MODEL, contents=prompt, config=config)
     return json.loads(resp.text)
 
 
@@ -45,7 +45,8 @@ def generate_with_tools(prompt: str, *, system: str, tools: list[Callable], temp
     """Automatic function calling: Gemini picks tools, the SDK runs them, Gemini writes the answer.
     Returns (answer_text, tool_calls) where tool_calls = [{"name", "args"}]."""
     config = types.GenerateContentConfig(system_instruction=system, temperature=temperature, tools=tools)
-    resp = client().models.generate_content(model=MODEL, contents=prompt, config=config)
+    c = client()
+    resp = c.models.generate_content(model=MODEL, contents=prompt, config=config)
     calls = []
     for content in getattr(resp, "automatic_function_calling_history", None) or []:
         for part in content.parts or []:
@@ -55,7 +56,7 @@ def generate_with_tools(prompt: str, *, system: str, tools: list[Callable], temp
 
 
 def audio_part(data: bytes, mime_type: str = "audio/ogg") -> types.Part:
-    """Telegram voice notes are OGG/Opus."""
+    """WhatsApp voice notes are OGG/Opus."""
     return types.Part.from_bytes(data=data, mime_type=mime_type)
 
 

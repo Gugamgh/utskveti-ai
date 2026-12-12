@@ -14,6 +14,7 @@ SYSTEM = """შენ ხარ ქარხნის დირექტორ�
 - თანხები ლარშია (₾). თარიღები YYYY-MM-DD.
 - თუ მონაცემი არ გაქვს, თქვი პირდაპირ, რომ სისტემაში ეს მონაცემი არ არის.
 - ბოლოს, თუ შესაძლებელია, ერთი პრაქტიკული რეკომენდაცია.
+- წერე უბრალო ტექსტით: Markdown (**, #, სიები) არ გამოიყენო. რიცხვები: 5 757,96 ₾.
 
 ქარხნის აღწერა:
 {factory}
@@ -63,4 +64,6 @@ def answer(question: str, cfg, *, tools: list[Callable]) -> dict[str, Any]:
         text, calls = generate_with_tools(question, system=SYSTEM.format(factory=_factory_summary(cfg)), tools=tools)
     except AIUnavailable as e:
         return {"answer": f"AI ჯერ არ არის ჩართული: {e}", "tool_calls": []}
+    except Exception as e:  # network / quota / model errors must not crash the API
+        return {"answer": f"AI-მ ვერ უპასუხა, სცადეთ თავიდან. ({type(e).__name__})", "tool_calls": []}
     return {"answer": text.strip(), "tool_calls": calls}

@@ -56,7 +56,7 @@ Examples: `backend/app/seed_configs/cement-demo.json`, `cable-demo.json`.
 ```jsonc
 // Record
 { "id": 85, "company_id": "cement-demo", "created_at": "2026-12-12T17:30:01", "shift_date": "2026-12-12",
-  "source": "telegram|web|import", "author": "Giorgi", "raw_text": "...", "status": "draft|confirmed",
+  "source": "whatsapp|web|import", "author": "Giorgi", "raw_text": "...", "status": "draft|confirmed",
   "values":  { "line": "mill_2", "output_t": 410, ... },     // ids for refs, numbers as numbers
   "metrics": { "kwh_per_t": 34.63, ... } }
 

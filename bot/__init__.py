@@ -1,1 +1,1 @@
-"""Telegram bot. Owned by CC2."""
+"""WhatsApp bot (Meta Cloud API webhook). Owned by CC2."""

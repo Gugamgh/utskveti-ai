@@ -44,7 +44,7 @@ async def record_schema() -> dict:
 async def create_record(values: dict, *, raw_text: str, author: str) -> dict:
     """Returns RecordResult: {record, alerts, purchase_requests}."""
     return await _call("POST", "/records", json={
-        "source": "telegram", "status": "confirmed", "values": values, "raw_text": raw_text, "author": author})
+        "source": "whatsapp", "status": "confirmed", "values": values, "raw_text": raw_text, "author": author})
 
 
 async def decide_purchase(pid: int, decision: str) -> dict:
