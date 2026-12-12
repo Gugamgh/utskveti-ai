@@ -1,5 +1,6 @@
-import { api, num } from '../api.js'
+import { api, date, num } from '../api.js'
 import usePoll from '../usePoll.js'
+import ExportBar from '../components/ExportBar.jsx'
 
 const SOURCE = { whatsapp: 'WhatsApp', web: 'ვები', import: 'იმპორტი' }
 
@@ -17,6 +18,8 @@ export default function Records({ cid }) {
   const show = (f, v) => (v == null ? '—' : f.type === 'ref' ? names[f.ref][v] ?? v : f.type === 'number' ? num(v) : v)
 
   return (
+    <div className="grid gap-5">
+    <ExportBar cid={cid} />
     <div className="overflow-x-auto rounded border border-concrete-300 bg-white">
       <table className="w-full text-sm">
         <thead className="bg-concrete-50 text-left text-xs uppercase tracking-wide text-concrete-500">
@@ -30,7 +33,7 @@ export default function Records({ cid }) {
         <tbody>
           {records.map((r) => (
             <tr key={r.id} className="border-t border-concrete-100">
-              <td className="num whitespace-nowrap px-3 py-1.5">{r.shift_date}</td>
+              <td className="num whitespace-nowrap px-3 py-1.5">{date(r.shift_date)}</td>
               {fields.map((f) => <td key={f.key} className="num whitespace-nowrap px-3 py-1.5">{show(f, r.values[f.key])}</td>)}
               {config.metrics.map((m) => <td key={m.id} className="num px-3 py-1.5">{num(r.metrics[m.id], 2)}</td>)}
               <td className="px-3 py-1.5 text-concrete-500">{SOURCE[r.source]}</td>
@@ -38,6 +41,7 @@ export default function Records({ cid }) {
           ))}
         </tbody>
       </table>
+    </div>
     </div>
   )
 }
