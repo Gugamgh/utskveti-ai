@@ -295,11 +295,12 @@ def export_stock(cid: str):
 
 @router.get("/companies/{cid}/analytics/{name}")
 def analytics(cid: str, name: str, group_by: str | None = None, days: int | None = None,
-              metric: str | None = None, line: str | None = None, day: str | None = None) -> Any:
+              metric: str | None = None, line: str | None = None, product: str | None = None,
+              day: str | None = None) -> Any:
     fn = ANALYTICS.get(name)
     if fn is None:
         raise HTTPException(404, f"unknown analytics function {name}")
-    params = {k: v for k, v in dict(group_by=group_by, days=days, metric=metric, line=line, day=day).items()
+    params = {k: v for k, v in dict(group_by=group_by, days=days, metric=metric, line=line, product=product, day=day).items()
               if v is not None and k in inspect.signature(fn).parameters}
     with db.session() as conn:
         cfg = _config(conn, cid)

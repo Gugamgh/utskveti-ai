@@ -151,7 +151,7 @@ The Q&A assistant may call **only** these. New ones: add to `ANALYTICS` + a wrap
 | name | params | returns |
 |---|---|---|
 | `losses_by` | `group_by` = line\|product\|shift\|metric\|date, `days`=7 | `[{key, label, impact_gel, count}]` |
-| `metric_trend` | `metric`, `days`=14, `line`? | `{metric, label, unit, norm_max, norm_min, points:[{date, value}]}` |
+| `metric_trend` | `metric`, `days`=14, `line`?, `product`? (ids) | `{metric, label, unit, line, product, norm_max, norm_min, points:[{date, value}]}`. A per-line/per-product norm is returned only when filtered to that line/product, else `norm_max`/`norm_min` are `null` |
 | `downtime_reasons` | `days`=7 | `[{reason, hours, count}]` |
 | `stock_status` | — | `[StockItem]` |
 | `daily_summary` | `day`? | `{date, company, records, output:[{product, qty, unit}], downtime_hours, impact_gel_total, alerts, stock_below_min}` |
