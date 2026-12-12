@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Georgian", "Sylfaen", system-ui, sans-serif;
+  --color-concrete-50: #f4f5f5;
+  --color-concrete-100: #eceeee;
+  --color-concrete-300: #cbd2d4;
+  --color-concrete-500: #56636a;
+  --color-concrete-900: #172024;
+  --color-signal: #bf4c0a;
+}
+
+body {
+  @apply bg-concrete-100 text-concrete-900 antialiased;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}

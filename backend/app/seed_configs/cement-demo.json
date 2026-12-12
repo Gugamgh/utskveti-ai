@@ -1,0 +1,51 @@
+{
+  "id": "cement-demo",
+  "name": "დემო ცემენტის ქარხანა",
+  "industry": "ცემენტი",
+  "currency": "GEL",
+  "lines": [
+    {"id": "mill_1", "name": "წისქვილი 1", "aliases": ["პირველი წისქვილი", "მ1", "ცემენტის წისქვილი 1"]},
+    {"id": "mill_2", "name": "წისქვილი 2", "aliases": ["მეორე წისქვილი", "მ2", "ცემენტის წისქვილი 2"]}
+  ],
+  "products": [
+    {"id": "m400", "name": "M400", "unit": "ტ", "aliases": ["400", "მ400", "CEM II 32.5"]},
+    {"id": "m500", "name": "M500", "unit": "ტ", "aliases": ["500", "მ500", "CEM I 42.5"]}
+  ],
+  "shifts": [
+    {"id": "day", "name": "დღის ცვლა", "start": "08:00", "end": "16:00", "aliases": ["დღე", "პირველი ცვლა"]},
+    {"id": "evening", "name": "საღამოს ცვლა", "start": "16:00", "end": "00:00", "aliases": ["საღამო", "მეორე ცვლა"]},
+    {"id": "night", "name": "ღამის ცვლა", "start": "00:00", "end": "08:00", "aliases": ["ღამე", "მესამე ცვლა"]}
+  ],
+  "materials": [
+    {"id": "clinker", "name": "კლინკერი", "unit": "ტ", "price_gel": 160, "stock_min": 2000, "reorder_qty": 5000},
+    {"id": "gypsum", "name": "თაბაშირი", "unit": "ტ", "price_gel": 60, "stock_min": 300, "reorder_qty": 1000},
+    {"id": "additive", "name": "დანამატი (კირქვა)", "unit": "ტ", "price_gel": 25, "stock_min": 400, "reorder_qty": 1500}
+  ],
+  "downtime_reasons": ["ლენტური კონვეიერი", "სეპარატორი", "ელექტრობა", "ნედლეულის მიწოდება", "გეგმიური რემონტი", "სხვა"],
+  "report_fields": [
+    {"key": "line", "label": "წისქვილი", "type": "ref", "ref": "lines"},
+    {"key": "shift", "label": "ცვლა", "type": "ref", "ref": "shifts"},
+    {"key": "product", "label": "მარკა", "type": "ref", "ref": "products"},
+    {"key": "output_t", "label": "გამოშვება", "type": "number", "unit": "ტ", "role": "output"},
+    {"key": "energy_kwh", "label": "ელექტროენერგია", "type": "number", "unit": "კვტსთ", "hint": "მრიცხველის სხვაობა ცვლის განმავლობაში"},
+    {"key": "clinker_t", "label": "კლინკერი", "type": "number", "unit": "ტ", "consumes": "clinker"},
+    {"key": "gypsum_t", "label": "თაბაშირი", "type": "number", "unit": "ტ", "consumes": "gypsum"},
+    {"key": "additive_t", "label": "დანამატი", "type": "number", "unit": "ტ", "consumes": "additive", "required": false},
+    {"key": "downtime_h", "label": "გაჩერება", "type": "number", "unit": "სთ", "required": false, "role": "downtime_hours", "hint": "0 თუ არ გაჩერებულა"},
+    {"key": "downtime_reason", "label": "გაჩერების მიზეზი", "type": "enum", "required": false, "role": "downtime_reason",
+     "options": ["ლენტური კონვეიერი", "სეპარატორი", "ელექტრობა", "ნედლეულის მიწოდება", "გეგმიური რემონტი", "სხვა"]},
+    {"key": "note", "label": "შენიშვნა", "type": "text", "required": false}
+  ],
+  "metrics": [
+    {"id": "kwh_per_t", "label": "ენერგია", "unit": "კვტსთ/ტ", "formula": "energy_kwh / output_t"},
+    {"id": "clinker_factor", "label": "კლინკერის წილი", "unit": "", "formula": "clinker_t / output_t"},
+    {"id": "gypsum_pct", "label": "თაბაშირის %", "unit": "%", "formula": "gypsum_t / output_t * 100"},
+    {"id": "downtime", "label": "გაჩერება", "unit": "სთ", "formula": "downtime_h"}
+  ],
+  "norms": [
+    {"metric": "kwh_per_t", "max": 32, "cost_per_unit_gel": 0.30, "multiplier_field": "output_t", "critical_ratio": 0.05},
+    {"metric": "clinker_factor", "product": "m400", "max": 0.75, "cost_per_unit_gel": 160, "multiplier_field": "output_t"},
+    {"metric": "clinker_factor", "product": "m500", "max": 0.88, "cost_per_unit_gel": 160, "multiplier_field": "output_t"},
+    {"metric": "downtime", "max": 0.5, "cost_per_unit_gel": 400, "critical_ratio": 1.0}
+  ]
+}
