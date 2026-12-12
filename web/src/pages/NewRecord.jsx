@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { api, date, fieldError, num } from '../api.js'
 import Mascot from '../components/Mascot.jsx'
@@ -22,7 +23,7 @@ const isRequired = (f) => f.required !== false
 
 function Field({ f, config, value, onChange, error, warning }) {
   const id = `f-${f.key}`
-  const border = error ? 'border-red-600' : warning ? 'border-amber-500 bg-amber-50' : 'border-concrete-300'
+  const border = error ? 'border-red-600' : warning ? 'border-hat ring-4 ring-hat/25' : 'border-concrete-300'
   const base = `w-full rounded-xl border ${border} bg-white px-2 py-2 text-base`
   let input
   if (f.type === 'ref' || f.type === 'enum') {
@@ -47,7 +48,7 @@ function Field({ f, config, value, onChange, error, warning }) {
           onChange={(e) => onChange(e.target.value)}
         />
         {f.unit && (
-          <span className="flex shrink-0 items-center whitespace-nowrap rounded-r border border-l-0 border-concrete-300 bg-concrete-50 px-2 text-sm text-concrete-500">
+          <span className="flex shrink-0 items-center whitespace-nowrap rounded-r-xl border border-l-0 border-concrete-300 bg-concrete-100 px-3 text-sm text-concrete-500">
             {f.unit}
           </span>
         )}
@@ -223,31 +224,48 @@ export default function NewRecord({ cid }) {
         <p className="text-xs text-concrete-500 sm:col-span-2"><span className="text-signal">*</span> სავალდებულო ველი</p>
       </section>
 
-      {warnings?.length > 0 && (
-        <section className="rounded-xl border border-amber-500 bg-amber-50 p-4" role="alert">
-          <h2 className="font-bold text-amber-900">სწორია?</h2>
-          <p className="mb-2 text-sm text-amber-900">ეს რიცხვები ჩვეულებრივზე ძალიან განსხვავდება:</p>
-          <ul className="mb-1 list-disc pl-5 text-sm text-amber-900">
-            {warnings.map((w) => (
-              <li key={w.key}>
-                {w.message ?? `${labelOf[w.key] ?? w.key}: ${num(w.value)} (ჩვეულებრივ ${num(w.expected_min)}–${num(w.expected_max)})`}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm text-amber-900">შეასწორეთ ველი ან დაადასტურეთ, რომ სწორია.</p>
-        </section>
-      )}
+      <AnimatePresence>
+        {warnings?.length > 0 && (
+          <motion.section
+            role="alert"
+            initial={{ opacity: 0, y: 16, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex gap-4 overflow-hidden rounded-[24px] bg-concrete-900 p-5 text-white"
+          >
+            <Mascot mood="alert" size={76} className="hidden sm:block" />
+            <div className="min-w-0">
+              <h2 className="display text-3xl text-hat">სწორია?</h2>
+              <p className="mt-1 text-concrete-300">ეს რიცხვები ამ ხაზის ბოლო ჩანაწერებს ძალიან სცდება:</p>
+              <ul className="mt-3 grid gap-2">
+                {warnings.map((w) => (
+                  <li key={w.key} className="rounded-xl bg-white/5 px-3 py-2 ring-1 ring-hat/30">
+                    {w.message ?? (
+                      <>
+                        <b>{labelOf[w.key] ?? w.key}</b>: <span className="gauge text-xl text-hat">{num(w.value)}</span>
+                        <span className="text-concrete-300"> · ჩვეულებრივ {num(w.expected_min)}–{num(w.expected_max)}</span>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-sm text-concrete-300">შეასწორეთ ველი ან დაადასტურეთ, რომ სწორია.</p>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
-      {saveError && <p className="rounded bg-red-100 p-3 text-red-800">{saveError}</p>}
+      {saveError && <p className="rounded-xl bg-red-100 p-3 text-red-800">{saveError}</p>}
 
-      <div className="flex flex-wrap gap-3">
-        <button
+      <div className="sticky bottom-20 z-10 flex flex-wrap gap-3 lg:bottom-4">
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           type="submit"
           disabled={busy}
-          className={`rounded-xl px-4 py-2.5 font-medium text-white disabled:opacity-60 ${warnings?.length ? 'bg-amber-700' : 'bg-concrete-900'}`}
+          className={`min-h-12 rounded-xl px-6 font-semibold shadow-lg disabled:opacity-60 ${warnings?.length ? 'bg-hat text-concrete-900' : 'bg-flame text-concrete-900'}`}
         >
           {busy ? 'მოწმდება…' : warnings?.length ? 'დიახ, სწორია — შენახვა' : 'შენახვა'}
-        </button>
+        </motion.button>
       </div>
     </form>
   )

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, getPin, gel, PIN_REQUIRED, setPin } from './api.js'
 import Icon from './components/Icon.jsx'
 import Mascot, { MOODS } from './components/Mascot.jsx'
+import Toasts from './components/Toasts.jsx'
 import PinScreen from './components/PinScreen.jsx'
 import useFactoryPulse from './useFactoryPulse.js'
 import Dashboard from './pages/Dashboard.jsx'
@@ -65,7 +66,7 @@ function Sidebar({ tab, setTab, pulse, companies, cid, setCid, onLogout }) {
       {/* the mascot lives in a small "control booth" */}
       <div className="mx-4 mt-5 rounded-2xl bg-[#241c17] p-3 ring-1 ring-white/5">
         <div className="flex items-end gap-3">
-          <Mascot mood={pulse.mood} size={64} />
+          <Mascot mood={pulse.mood} size={64} nudge={pulse.nudge} />
           <div className="min-w-0 pb-1">
             <p className="text-[11px] text-concrete-500">ბეტონა</p>
             <AnimatePresence mode="wait">
@@ -138,7 +139,7 @@ function MobileTop({ pulse, companies, cid, setCid, onLogout }) {
   return (
     <header className="sticky top-0 z-30 bg-concrete-900 text-white lg:hidden">
       <div className="flex items-center gap-3 px-4 py-2">
-        <Mascot mood={pulse.mood} size={40} />
+        <Mascot mood={pulse.mood} size={40} nudge={pulse.nudge} />
         <div className="min-w-0 flex-1">
           <Brand small />
           <p className="truncate text-xs text-concrete-300">{MOODS[pulse.mood].label}</p>
@@ -277,7 +278,7 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
-            <h1 className="sr-only">{label}</h1>
+            {tab === 'dashboard' && <h1 className="sr-only">{label}</h1>}
             {(cid || tab === 'onboarding') && (
               <Page cid={cid} go={go} onCompanySaved={(id) => { loadCompanies(id); go('dashboard') }} />
             )}
@@ -285,6 +286,7 @@ export default function App() {
         </main>
       </div>
       <BottomBar {...shell} />
+      <Toasts items={pulse.toasts} onDismiss={pulse.dismiss} />
     </div>
   )
 }

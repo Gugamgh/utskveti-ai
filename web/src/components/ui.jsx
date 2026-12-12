@@ -6,7 +6,7 @@ export function PageHead({ title, sub, children }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h2 className="display text-[32px] text-concrete-900 sm:text-[40px]">{title}</h2>
+        <h1 className="display text-[32px] text-concrete-900 sm:text-[40px]">{title}</h1>
         {sub && <p className="mt-1.5 max-w-2xl text-concrete-500">{sub}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
