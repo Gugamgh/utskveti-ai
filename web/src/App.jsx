@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { api } from './api.js'
 import Dashboard from './pages/Dashboard.jsx'
 import Records from './pages/Records.jsx'
+import NewRecord from './pages/NewRecord.jsx'
 import Approvals from './pages/Approvals.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Ask from './pages/Ask.jsx'
 
 const TABS = [
   { id: 'dashboard', label: 'მიმოხილვა', Page: Dashboard },
+  { id: 'new-record', label: 'ახალი ჩანაწერი', Page: NewRecord },
   { id: 'records', label: 'ჩანაწერები', Page: Records },
   { id: 'approvals', label: 'დამტკიცებები', Page: Approvals },
   { id: 'ask', label: 'კითხვა', Page: Ask },

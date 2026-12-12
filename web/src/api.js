@@ -7,7 +7,12 @@ async function call(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : JSON.stringify(data?.detail))
+  if (!res.ok) {
+    const err = new Error(typeof data?.detail === 'string' ? data.detail : JSON.stringify(data?.detail ?? res.statusText))
+    err.status = res.status
+    err.fieldErrors = data?.detail?.field_errors ?? null // 422: [{key, error}]
+    throw err
+  }
   return data
 }
 
@@ -18,7 +23,10 @@ export const api = {
   config: (cid) => call('GET', `${c(cid)}/config`),
   saveConfig: (cid, cfg) => call('PUT', `${c(cid)}/config`, cfg),
   records: (cid, limit = 50) => call('GET', `${c(cid)}/records?limit=${limit}`),
-  createRecord: (cid, values) => call('POST', `${c(cid)}/records`, { source: 'web', values }),
+  // extra: { shift_date?, author?, raw_text? }
+  createRecord: (cid, values, extra = {}) =>
+    call('POST', `${c(cid)}/records`, { source: 'web', status: 'confirmed', values, ...extra }),
+  checkRecord: (cid, values) => call('POST', `${c(cid)}/records/check`, { values }),
   alerts: (cid, limit = 20) => call('GET', `${c(cid)}/alerts?limit=${limit}`),
   stock: (cid) => call('GET', `${c(cid)}/stock`),
   purchaseRequests: (cid) => call('GET', `${c(cid)}/purchase-requests`),
@@ -31,8 +39,16 @@ export const api = {
     call('POST', '/onboarding/draft', { description, company_id, name }),
 }
 
-export const gel = (x) =>
-  `${Math.round(x).toLocaleString('ka-GE').replace(/ |,/g, ' ')} ₾`
+// Georgian number format, independent of the browser's locale support: 14 200 · 34,6
+export const num = (x, digits = 1) => {
+  if (x == null || !Number.isFinite(Number(x))) return '—'
+  return Number(x)
+    .toLocaleString('en-US', { maximumFractionDigits: digits })
+    .replace(/,/g, '\u00a0') // thousands: non-breaking space
+    .replace('.', ',') // decimal comma
+}
 
-export const num = (x, digits = 1) =>
-  x == null ? '—' : Number(x).toLocaleString('ka-GE', { maximumFractionDigits: digits })
+export const gel = (x) => `${num(x, 0)} ₾`
+
+// "2026-12-12" or "2026-12-12T17:30:01" -> "12.12.2026"
+export const date = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '—')
