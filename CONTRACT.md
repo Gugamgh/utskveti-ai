@@ -1,4 +1,4 @@
-# CONTRACT — U-TSKVETA AI
+# CONTRACT — Uwyveti AI
 
 The agreement between the three parts (backend · ai+bot · web). **Change it only by agreement of the
 whole team**, and update `backend/app/schemas.py` in the same commit — that file is the source of truth
