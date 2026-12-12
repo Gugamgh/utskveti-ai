@@ -24,12 +24,12 @@ export default function ExportBar({ cid }) {
   }
   const recordsUrl = exportUrl(cid, 'records', { from, to })
   const stockUrl = exportUrl(cid, 'stock')
-  const input = 'w-full rounded border border-concrete-300 bg-white px-2 py-1.5 text-base'
-  const link = 'inline-flex items-center gap-1.5 rounded bg-concrete-900 px-3 py-2 text-sm font-medium text-white hover:bg-concrete-500'
+  const input = 'w-full rounded-xl border border-concrete-300 bg-white px-2 py-1.5 text-base'
+  const link = 'inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-concrete-900 px-4 text-sm font-semibold text-white hover:bg-concrete-700'
 
   return (
-    <section className="rounded border border-concrete-300 bg-white p-4">
-      <h2 className="font-bold">ექსპორტი (FINA / ORIS / 1C)</h2>
+    <section className="panel p-4 sm:p-5">
+      <h2 className="display text-xl">ექსპორტი (FINA / ORIS / 1C)</h2>
       <p className="mb-3 text-sm text-concrete-500">CSV ფაილი: „;“ გამყოფი, ათწილადი მძიმით, ქართული სათაურები.</p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-40">

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, date, fieldError, num } from '../api.js'
+import Mascot from '../components/Mascot.jsx'
+import { RECORD_SAVED } from '../useFactoryPulse.js'
 import AlertList from '../components/AlertList.jsx'
 import DateInput from '../components/DateInput.jsx'
 
@@ -21,7 +23,7 @@ const isRequired = (f) => f.required !== false
 function Field({ f, config, value, onChange, error, warning }) {
   const id = `f-${f.key}`
   const border = error ? 'border-red-600' : warning ? 'border-amber-500 bg-amber-50' : 'border-concrete-300'
-  const base = `w-full rounded border ${border} bg-white px-2 py-2 text-base`
+  const base = `w-full rounded-xl border ${border} bg-white px-2 py-2 text-base`
   let input
   if (f.type === 'ref' || f.type === 'enum') {
     const options = f.type === 'ref'
@@ -123,6 +125,7 @@ export default function NewRecord({ cid }) {
     try {
       const extra = { shift_date: meta.shift_date || undefined, author: meta.author.trim() || undefined }
       setResult(await api.createRecord(cid, values, extra))
+      window.dispatchEvent(new Event(RECORD_SAVED))
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (e) {
       if (e.fieldErrors) {
@@ -178,16 +181,16 @@ export default function NewRecord({ cid }) {
   return (
     <form onSubmit={submit} className="mx-auto grid max-w-3xl gap-5" noValidate>
       <div>
-        <h1 className="text-xl font-bold">ახალი ჩანაწერი</h1>
-        <p className="text-sm text-concrete-500">ცვლის ანგარიში ხელით — როცა WhatsApp ბოტი მიუწვდომელია.</p>
+        <h1 className="display text-[32px] sm:text-[40px]">ახალი ჩანაწერი</h1>
+        <p className="mt-1.5 text-concrete-500">ცვლის ანგარიში ხელით — როცა WhatsApp ბოტი მიუწვდომელია.</p>
       </div>
 
-      <section className="grid gap-4 rounded border border-concrete-300 bg-white p-4 sm:grid-cols-2">
+      <section className="grid gap-4 panel p-4 sm:p-5 sm:grid-cols-2">
         <div>
           <label htmlFor="f-shift-date" className="mb-1 block text-sm font-medium">თარიღი</label>
           <DateInput
             id="f-shift-date"
-            className="w-full rounded border border-concrete-300 bg-white px-2 py-2 text-base"
+            className="w-full rounded-xl border border-concrete-300 bg-white px-2 py-2 text-base"
             value={meta.shift_date}
             max={today()}
             onChange={(v) => setMeta((m) => ({ ...m, shift_date: v }))}
@@ -197,7 +200,7 @@ export default function NewRecord({ cid }) {
           <label htmlFor="f-author" className="mb-1 block text-sm font-medium">ოპერატორი</label>
           <input
             id="f-author"
-            className="w-full rounded border border-concrete-300 bg-white px-2 py-2 text-base"
+            className="w-full rounded-xl border border-concrete-300 bg-white px-2 py-2 text-base"
             autoComplete="name"
             value={meta.author}
             onChange={(e) => setMeta((m) => ({ ...m, author: e.target.value }))}
@@ -205,7 +208,7 @@ export default function NewRecord({ cid }) {
         </div>
       </section>
 
-      <section className="grid gap-4 rounded border border-concrete-300 bg-white p-4 sm:grid-cols-2">
+      <section className="grid gap-4 panel p-4 sm:p-5 sm:grid-cols-2">
         {fields.map((f) => (
           <Field
             key={f.key}
@@ -221,7 +224,7 @@ export default function NewRecord({ cid }) {
       </section>
 
       {warnings?.length > 0 && (
-        <section className="rounded border border-amber-500 bg-amber-50 p-4" role="alert">
+        <section className="rounded-xl border border-amber-500 bg-amber-50 p-4" role="alert">
           <h2 className="font-bold text-amber-900">სწორია?</h2>
           <p className="mb-2 text-sm text-amber-900">ეს რიცხვები ჩვეულებრივზე ძალიან განსხვავდება:</p>
           <ul className="mb-1 list-disc pl-5 text-sm text-amber-900">
@@ -241,7 +244,7 @@ export default function NewRecord({ cid }) {
         <button
           type="submit"
           disabled={busy}
-          className={`rounded px-4 py-2.5 font-medium text-white disabled:opacity-60 ${warnings?.length ? 'bg-amber-700' : 'bg-concrete-900'}`}
+          className={`rounded-xl px-4 py-2.5 font-medium text-white disabled:opacity-60 ${warnings?.length ? 'bg-amber-700' : 'bg-concrete-900'}`}
         >
           {busy ? 'მოწმდება…' : warnings?.length ? 'დიახ, სწორია — შენახვა' : 'შენახვა'}
         </button>
@@ -260,19 +263,22 @@ function Saved({ result, config, labelOf, onNew }) {
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
-      <div className="rounded border border-green-600 bg-green-50 p-4">
-        <h1 className="text-xl font-bold text-green-900">ჩანაწერი შენახულია (#{record.id})</h1>
-        <p className="text-sm text-green-900">{date(record.shift_date)}{record.author ? ` · ${record.author}` : ''}</p>
+      <div className="flex items-center gap-4 overflow-hidden rounded-[28px] bg-teal p-5 text-white sm:p-6">
+        <Mascot mood="happy" size={88} />
+        <div className="min-w-0">
+          <h1 className="display text-[28px] sm:text-[36px]">ჩანაწერი შენახულია</h1>
+          <p className="num mt-1 text-sm text-teal-soft">#{record.id} · {date(record.shift_date)}{record.author ? ` · ${record.author}` : ''}</p>
+        </div>
       </div>
 
-      <section className="rounded border border-concrete-300 bg-white p-4">
-        <h2 className="mb-2 font-bold">გაფრთხილებები</h2>
+      <section className="panel p-4 sm:p-5">
+        <h2 className="display mb-3 text-xl">გაფრთხილებები</h2>
         <AlertList alerts={alerts} />
       </section>
 
       {prs.length > 0 && (
-        <section className="rounded border border-concrete-300 bg-white p-4">
-          <h2 className="mb-2 font-bold">ახალი შესყიდვის მოთხოვნა</h2>
+        <section className="panel p-4 sm:p-5">
+          <h2 className="display mb-3 text-xl">ახალი შესყიდვის მოთხოვნა</h2>
           <ul className="grid gap-1 text-sm">
             {prs.map((p) => (
               <li key={p.id} className="num">#{p.id} · {p.material_name} — {num(p.qty, 0)} {p.unit} · დასამტკიცებელია</li>
@@ -281,8 +287,8 @@ function Saved({ result, config, labelOf, onNew }) {
         </section>
       )}
 
-      <section className="rounded border border-concrete-300 bg-white p-4">
-        <h2 className="mb-2 font-bold">შენახული მონაცემები</h2>
+      <section className="panel p-4 sm:p-5">
+        <h2 className="display mb-3 text-xl">შენახული მონაცემები</h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           {config.report_fields.filter((f) => record.values[f.key] != null).map((f) => (
             <div key={f.key} className="contents">
@@ -300,7 +306,7 @@ function Saved({ result, config, labelOf, onNew }) {
       </section>
 
       <div>
-        <button onClick={onNew} className="rounded bg-concrete-900 px-4 py-2.5 font-medium text-white">
+        <button onClick={onNew} className="rounded-xl bg-concrete-900 px-5 py-2.5 font-medium text-white">
           კიდევ ერთი ჩანაწერი
         </button>
       </div>

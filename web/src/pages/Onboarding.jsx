@@ -1,3 +1,4 @@
+import { AI_THINKING } from '../useFactoryPulse.js'
 import { useEffect, useState } from 'react'
 import { api, num } from '../api.js'
 
@@ -10,7 +11,7 @@ const TYPE_LABEL = { number: 'რიცხვი', text: 'ტექსტი', e
 const REF_LABEL = { lines: 'ხაზებიდან', products: 'პროდუქციიდან', shifts: 'ცვლებიდან' }
 const ROLE_LABEL = { output: 'გამოშვება', downtime_hours: 'გაჩერების საათები', downtime_reason: 'გაჩერების მიზეზი' }
 
-const base = 'min-w-0 rounded border border-concrete-300 bg-white px-2 py-1.5 text-sm' // no width
+const base = 'min-w-0 rounded-xl border border-concrete-300 bg-white px-2 py-1.5 text-sm' // no width
 const input = `w-full ${base}`
 const numInput = `${input} num`
 
@@ -30,11 +31,11 @@ const nextId = (items, prefix) => {
 
 function Card({ title, count, children, onAdd, addLabel }) {
   return (
-    <section className="min-w-0 rounded border border-concrete-300 bg-white p-4">
+    <section className="min-w-0 panel p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold">{title}{count != null && <span className="ml-1 font-normal text-concrete-500">({count})</span>}</h3>
         {onAdd && (
-          <button type="button" onClick={onAdd} className="rounded px-2 py-1 text-sm text-concrete-500 hover:bg-concrete-100">+ {addLabel}</button>
+          <button type="button" onClick={onAdd} className="rounded-xl px-2 py-1 text-sm text-concrete-500 hover:bg-concrete-100">+ {addLabel}</button>
         )}
       </div>
       {children}
@@ -44,7 +45,7 @@ function Card({ title, count, children, onAdd, addLabel }) {
 
 function RemoveBtn({ onClick, label }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className="shrink-0 rounded px-2 text-lg leading-none text-concrete-500 hover:bg-red-50 hover:text-red-700">
+    <button type="button" onClick={onClick} aria-label={label} title={label} className="shrink-0 rounded-xl px-2 text-lg leading-none text-concrete-500 hover:bg-red-50 hover:text-red-700">
       ×
     </button>
   )
@@ -92,7 +93,7 @@ function Review({ cfg, setCfg }) {
 
   return (
     <div className="grid gap-4">
-      <section className="grid gap-3 rounded border border-concrete-300 bg-white p-4 sm:grid-cols-2">
+      <section className="grid gap-3 panel p-4 sm:p-5 sm:grid-cols-2">
         <label className="grid gap-1 text-sm">
           ქარხნის სახელი
           <input className={input} value={cfg.name ?? ''} onChange={(e) => setTop('name', e.target.value)} />
@@ -185,7 +186,7 @@ function Review({ cfg, setCfg }) {
               {f.type === 'number' && (
                 <input className={`${base} w-20`} value={f.unit ?? ''} placeholder="ერთ." onChange={(e) => setItem('report_fields', i, { unit: e.target.value })} aria-label="ერთეული" />
               )}
-              <span className="rounded bg-concrete-100 px-1.5 py-0.5 text-xs">
+              <span className="rounded-xl bg-concrete-100 px-1.5 py-0.5 text-xs">
                 {TYPE_LABEL[f.type] ?? f.type}{f.type === 'ref' ? ` ${REF_LABEL[f.ref] ?? f.ref}` : ''}
                 {f.type === 'enum' && f.options?.length ? ` (${f.options.length})` : ''}
               </span>
@@ -211,7 +212,7 @@ function Review({ cfg, setCfg }) {
                 <div className="text-sm">
                   <span className="font-medium">{m?.label ?? n.metric}</span>
                   {m?.unit && !m.label.includes(m.unit) && <span className="text-concrete-500">, {m.unit}</span>}
-                  {scope && <span className="ml-1 rounded bg-concrete-100 px-1.5 py-0.5 text-xs">მხოლოდ: {scope}</span>}
+                  {scope && <span className="ml-1 rounded-xl bg-concrete-100 px-1.5 py-0.5 text-xs">მხოლოდ: {scope}</span>}
                   {m?.formula && <div className="mt-0.5 break-words text-xs text-concrete-500">= {readable(m.formula)}</div>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -259,7 +260,7 @@ function ReasonChips({ reasons, onChange }) {
       <div className="flex gap-1">
         <input className={input} value={text} placeholder="ახალი მიზეზი" onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} aria-label="ახალი მიზეზი" />
-        <button type="button" onClick={add} className="shrink-0 rounded bg-concrete-100 px-3 text-sm hover:bg-concrete-300">დამატება</button>
+        <button type="button" onClick={add} className="shrink-0 rounded-xl bg-concrete-100 px-3 text-sm hover:bg-concrete-300">დამატება</button>
       </div>
     </div>
   )
@@ -289,6 +290,7 @@ export default function Onboarding({ onCompanySaved }) {
     setBusy(true)
     setError(null)
     try {
+      window.dispatchEvent(new CustomEvent(AI_THINKING, { detail: true }))
       const r = await api.onboardingDraft(description, companyId)
       open(r.config, r.valid, r.errors ?? [], 'ai')
     } catch (e) {
@@ -297,6 +299,7 @@ export default function Onboarding({ onCompanySaved }) {
         : e.message)
     } finally {
       setBusy(false)
+      window.dispatchEvent(new CustomEvent(AI_THINKING, { detail: false }))
     }
   }
 
@@ -347,34 +350,34 @@ export default function Onboarding({ onCompanySaved }) {
   return (
     <div className="grid gap-5">
       <div className="max-w-3xl">
-        <h1 className="text-xl font-bold">ახალი ქარხანა</h1>
-        <p className="text-concrete-500">
+        <h1 className="display text-[32px] sm:text-[40px]">ახალი ქარხანა</h1>
+        <p className="mt-1.5 text-concrete-500">
           აღწერეთ ქარხანა ჩვეულებრივი ენით. AI ააწყობს ხაზებს, პროდუქციას, ცვლის ანგარიშის ველებს და ნორმებს.
           შეამოწმეთ, საჭიროების შემთხვევაში შეასწორეთ და შეინახეთ.
         </p>
       </div>
 
-      <section className="grid gap-3 rounded border border-concrete-300 bg-white p-4">
+      <section className="grid gap-3 panel p-4 sm:p-5">
         <label className="grid gap-1 text-sm sm:max-w-xs">
           კომპანიის id (ლათინურად)
-          <input id="company-id" className="rounded border border-concrete-300 bg-white px-3 py-2 font-mono" value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
+          <input id="company-id" className="rounded-xl border border-concrete-300 bg-white px-3 py-2 font-mono" value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm">
           ქარხნის აღწერა
-          <textarea id="description" rows={5} className="rounded border border-concrete-300 bg-white px-3 py-2" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <textarea id="description" rows={5} className="rounded-xl border border-concrete-300 bg-white px-3 py-2" value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
         <div className="flex flex-wrap items-center gap-3">
-          <button disabled={busy} onClick={generate} className="rounded bg-concrete-900 px-4 py-2 text-white disabled:opacity-50">
+          <button disabled={busy} onClick={generate} className="rounded-xl bg-concrete-900 px-5 py-2.5 text-white disabled:opacity-50">
             {busy && !draft ? 'AI აწყობს…' : 'კონფიგურაციის აწყობა'}
           </button>
           {companies.length > 0 && (
             <span className="flex flex-wrap items-center gap-2 text-sm text-concrete-500">
               ან დაიწყეთ არსებული ქარხნიდან:
-              <select className="rounded border border-concrete-300 bg-white px-2 py-1.5 text-concrete-900" value={template} onChange={(e) => setTemplate(e.target.value)} aria-label="ნიმუში">
+              <select className="rounded-xl border border-concrete-300 bg-white px-2 py-1.5 text-concrete-900" value={template} onChange={(e) => setTemplate(e.target.value)} aria-label="ნიმუში">
                 <option value="">აირჩიეთ…</option>
                 {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              <button disabled={!template} onClick={fromTemplate} className="rounded border border-concrete-300 px-3 py-1.5 text-concrete-900 disabled:opacity-50">გახსნა</button>
+              <button disabled={!template} onClick={fromTemplate} className="rounded-xl border border-concrete-300 px-3 py-1.5 text-concrete-900 disabled:opacity-50">გახსნა</button>
             </span>
           )}
         </div>
@@ -385,12 +388,12 @@ export default function Onboarding({ onCompanySaved }) {
         <div className="grid gap-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold">აი რა გავიგე</h2>
+              <h2 className="display text-2xl">აი რა გავიგე</h2>
               <p className="text-sm text-concrete-500">
                 {draft.source === 'ai' ? 'AI-ს მონახაზი' : 'არსებული ქარხნის ასლი'} — შეასწორეთ, რაც საჭიროა, და შეინახეთ.
               </p>
             </div>
-            <button type="button" onClick={toggleJson} className="rounded border border-concrete-300 px-3 py-1.5 text-sm">
+            <button type="button" onClick={toggleJson} className="rounded-xl border border-concrete-300 px-3 py-1.5 text-sm">
               {showJson ? 'ჩვეულებრივი ხედი' : 'JSON (დეველოპერისთვის)'}
             </button>
           </div>
@@ -401,7 +404,7 @@ export default function Onboarding({ onCompanySaved }) {
 
           {showJson ? (
             <div className="grid gap-2">
-              <textarea id="draft" rows={24} spellCheck={false} className="rounded border border-concrete-300 bg-white px-3 py-2 font-mono text-xs" value={jsonText} onChange={(e) => editJson(e.target.value)} />
+              <textarea id="draft" rows={24} spellCheck={false} className="rounded-xl border border-concrete-300 bg-white px-3 py-2 font-mono text-xs" value={jsonText} onChange={(e) => editJson(e.target.value)} />
               {jsonError && <p className="text-sm text-red-700">{jsonError}</p>}
             </div>
           ) : (
@@ -409,7 +412,7 @@ export default function Onboarding({ onCompanySaved }) {
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <button onClick={save} disabled={busy} className="rounded bg-signal px-4 py-2.5 font-medium text-white disabled:opacity-50">
+            <button onClick={save} disabled={busy} className="rounded-xl bg-signal px-4 py-2.5 font-medium text-white disabled:opacity-50">
               {busy ? 'ინახება…' : 'დამტკიცება და შენახვა'}
             </button>
             <span className="text-sm text-concrete-500">შეინახება როგორც <span className="font-mono">{draft.cfg.id}</span></span>
