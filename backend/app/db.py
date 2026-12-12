@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 
-from .schemas import Alert, CompanyConfig, PurchaseRequest, Record
+from .schemas import Alert, CompanyConfig, PurchaseRequest, Reading, Record
 from .settings import DATABASE_PATH
 
 SCHEMA = """
@@ -60,9 +60,34 @@ CREATE TABLE IF NOT EXISTS purchase_requests (
     qty REAL NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     created_at TEXT NOT NULL,
-    decided_at TEXT
+    decided_at TEXT,
+    received_at TEXT
+);
+CREATE TABLE IF NOT EXISTS readings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL,
+    shift_date TEXT NOT NULL,
+    line TEXT NOT NULL,
+    shift TEXT NOT NULL,
+    field TEXT NOT NULL,
+    value REAL NOT NULL,
+    source TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_readings_key ON readings(company_id, shift_date, line, shift);
+CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL,
+    customer TEXT NOT NULL,
+    product TEXT NOT NULL,
+    qty REAL NOT NULL,
+    due_date TEXT NOT NULL,
+    created_at TEXT NOT NULL
 );
 """
+
+# columns added after the first release: (table, column, type) — init_db adds them to older databases
+MIGRATIONS = [("purchase_requests", "received_at", "TEXT")]
 
 
 def now() -> str:
@@ -93,6 +118,10 @@ def session() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     with session() as conn:
         conn.executescript(SCHEMA)
+        for table, column, sql_type in MIGRATIONS:
+            cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            if column not in cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
 
 
 # ---------------------------------------------------------------- companies
@@ -140,8 +169,12 @@ def to_purchase_request(row: sqlite3.Row, cfg: CompanyConfig) -> PurchaseRequest
         id=row["id"], company_id=row["company_id"], material_id=row["material_id"],
         material_name=mat.name if mat else row["material_id"], qty=row["qty"],
         unit=mat.unit if mat else "", status=row["status"],
-        created_at=row["created_at"], decided_at=row["decided_at"],
+        created_at=row["created_at"], decided_at=row["decided_at"], received_at=row["received_at"],
     )
+
+
+def to_reading(row: sqlite3.Row) -> Reading:
+    return Reading(**{k: row[k] for k in Reading.model_fields})
 
 
 def stock_levels(conn: sqlite3.Connection, company_id: str) -> dict[str, float]:

@@ -1,6 +1,7 @@
 """Pydantic models. This file IS the contract (see CONTRACT.md) — change it only together with CONTRACT.md."""
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -164,7 +165,7 @@ class Alert(BaseModel):
     id: int
     company_id: str
     record_id: int | None
-    kind: Literal["norm", "stock"]
+    kind: Literal["norm", "stock", "mismatch"]  # mismatch = meter reading vs operator report differs > 3 %
     severity: Literal["warning", "critical"]
     message: str  # Georgian, ready to show
     metric: str | None
@@ -181,9 +182,10 @@ class PurchaseRequest(BaseModel):
     material_name: str
     qty: float
     unit: str
-    status: Literal["pending", "approved", "rejected"]
+    status: Literal["pending", "approved", "rejected", "received"]
     created_at: str
     decided_at: str | None
+    received_at: str | None = None  # set by POST /purchase-requests/{id}/receive (adds stock)
 
 
 class StockItem(BaseModel):
@@ -205,6 +207,92 @@ class RecordResult(BaseModel):
 class FieldError(BaseModel):
     key: str
     error: str
+
+
+# ---------------------------------------------------------------- sanity check (before confirming)
+
+class CheckIn(BaseModel):
+    values: dict[str, Any]
+
+
+class CheckWarning(BaseModel):
+    key: str
+    value: float
+    expected_min: float
+    expected_max: float
+    message: str  # Georgian: „გამოშვება 4 100 ტ უჩვეულოა (ჩვეულებრივ 370–430). სწორია?“
+
+
+class CheckOut(BaseModel):
+    warnings: list[CheckWarning]
+
+
+# ---------------------------------------------------------------- meter readings
+
+class ReadingIn(BaseModel):
+    shift_date: str | None = Field(default=None, description="YYYY-MM-DD, defaults to today")
+    line: str = Field(description="line id, name or alias")
+    shift: str = Field(description="shift id, name or alias")
+    field: str = Field(default="energy_kwh", description="number report field the meter measures")
+    value: float = Field(ge=0)
+    source: Literal["meter", "manual"] = "meter"
+
+
+class Reading(BaseModel):
+    id: int
+    company_id: str
+    shift_date: str
+    line: str
+    shift: str
+    field: str
+    value: float
+    source: Literal["meter", "manual"]
+    created_at: str
+
+
+class ReadingResult(BaseModel):
+    """Response of POST /readings: mismatch alerts if a confirmed record for that shift already exists."""
+    reading: Reading
+    alerts: list[Alert]
+
+
+# ---------------------------------------------------------------- orders
+
+class OrderIn(BaseModel):
+    customer: str = Field(min_length=1)
+    product: str = Field(description="product id, name or alias")
+    qty: float = Field(gt=0)
+    due_date: date
+
+
+class Order(BaseModel):
+    id: int
+    company_id: str
+    customer: str
+    product: str  # product id
+    product_name: str
+    qty: float
+    unit: str
+    due_date: str
+    created_at: str
+    produced_qty: float  # computed: confirmed output since created_at, allocated by earliest due_date
+    progress_pct: float  # 0–100
+    status: Literal["open", "in_progress", "done", "late"]  # late = past due_date and not done
+
+
+# ---------------------------------------------------------------- import
+
+class ImportRowError(BaseModel):
+    row: int  # 1-based row number in the file (header = row 1)
+    errors: list[FieldError]
+
+
+class ImportResult(BaseModel):
+    imported: int
+    skipped: int
+    errors: list[ImportRowError]  # first 50
+    mapping: dict[str, str]  # file header -> report field key (or "shift_date")
+    mapping_source: Literal["ai", "fallback"]
 
 
 # ---------------------------------------------------------------- AI endpoints
