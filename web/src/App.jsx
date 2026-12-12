@@ -4,6 +4,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Records from './pages/Records.jsx'
 import NewRecord from './pages/NewRecord.jsx'
 import Orders from './pages/Orders.jsx'
+import Import from './pages/Import.jsx'
 import Approvals from './pages/Approvals.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Ask from './pages/Ask.jsx'
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'records', label: 'ჩანაწერები', Page: Records },
   { id: 'orders', label: 'შეკვეთები', Page: Orders },
   { id: 'approvals', label: 'დამტკიცებები', Page: Approvals },
+  { id: 'import', label: 'იმპორტი', Page: Import },
   { id: 'ask', label: 'კითხვა', Page: Ask },
   { id: 'onboarding', label: 'ახალი ქარხანა', Page: Onboarding },
 ]

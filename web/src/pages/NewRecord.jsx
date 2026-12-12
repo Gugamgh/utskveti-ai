@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, date, num } from '../api.js'
+import { api, date, fieldError, num } from '../api.js'
 import AlertList from '../components/AlertList.jsx'
 import DateInput from '../components/DateInput.jsx'
 
@@ -8,10 +8,7 @@ import DateInput from '../components/DateInput.jsx'
 
 const today = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD in local time
 
-const ERRORS = {
-  required: 'სავალდებულოა',
-  not_a_number: 'უნდა იყოს რიცხვი',
-}
+const ERRORS = { required: fieldError('required'), not_a_number: fieldError('not a number') }
 
 // "14 200,5" / "14200.5" -> 14200.5 ; "" -> null ; junk -> NaN
 const parseNum = (s) => {
@@ -129,7 +126,7 @@ export default function NewRecord({ cid }) {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (e) {
       if (e.fieldErrors) {
-        setErrors(Object.fromEntries(e.fieldErrors.map((fe) => [fe.key, ERRORS[fe.error] ?? fe.error])))
+        setErrors(Object.fromEntries(e.fieldErrors.map((fe) => [fe.key, fieldError(fe.error)])))
         setSaveError('შეასწორეთ მონიშნული ველები.')
       } else {
         setSaveError(`შენახვა ვერ მოხერხდა: ${e.message}`)

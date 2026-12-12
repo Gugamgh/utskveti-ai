@@ -18,6 +18,12 @@ async function call(method, path, body) {
 
 const c = (cid) => `/companies/${cid}`
 
+// Plain download links for accounting software (FINA / ORIS / 1C). kind: 'records' | 'stock'
+export const exportUrl = (cid, kind, { from, to } = {}) => {
+  const q = new URLSearchParams(Object.entries({ from, to }).filter(([, v]) => v))
+  return `/api${c(cid)}/export/${kind}.csv${q.size ? `?${q}` : ''}`
+}
+
 export const api = {
   companies: () => call('GET', '/companies'),
   config: (cid) => call('GET', `${c(cid)}/config`),
@@ -33,6 +39,19 @@ export const api = {
   orders: (cid) => call('GET', `${c(cid)}/orders`),
   // order: { customer, product (id), qty, due_date: YYYY-MM-DD }
   createOrder: (cid, order) => call('POST', `${c(cid)}/orders`, order),
+  // multipart upload: .xlsx / .csv → {imported, skipped, errors, mapping, mapping_source}
+  importFile: async (cid, file) => {
+    const form = new FormData()
+    form.append('file', file)
+    const res = await fetch(`/api${c(cid)}/import`, { method: 'POST', body: form })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+      const err = new Error(typeof data?.detail === 'string' ? data.detail : JSON.stringify(data?.detail ?? res.statusText))
+      err.status = res.status
+      throw err
+    }
+    return data
+  },
   decide: (cid, id, decision) => call('POST', `${c(cid)}/purchase-requests/${id}/${decision}`),
   analytics: (cid, name, params = {}) =>
     call('GET', `${c(cid)}/analytics/${name}?${new URLSearchParams(params)}`),
@@ -52,6 +71,19 @@ export const num = (x, digits = 1) => {
 }
 
 export const gel = (x) => `${num(x, 0)} ₾`
+
+// Backend field error codes (engine.py / importing.py) -> Georgian
+const FIELD_ERRORS = {
+  required: 'სავალდებულოა',
+  'not a number': 'უნდა იყოს რიცხვი',
+  negative: 'არ შეიძლება იყოს უარყოფითი',
+  'not one of options': 'სიაში არ არის',
+  'bad date': 'თარიღი ვერ წავიკითხე',
+  'unknown lines item': 'ასეთი ხაზი/დანადგარი არ არის',
+  'unknown products item': 'ასეთი პროდუქტი არ არის',
+  'unknown shifts item': 'ასეთი ცვლა არ არის',
+}
+export const fieldError = (code) => FIELD_ERRORS[code] ?? code
 
 // "2026-12-12" or "2026-12-12T17:30:01" -> "12.12.2026"
 export const date = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '—')
