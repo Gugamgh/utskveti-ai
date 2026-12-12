@@ -41,7 +41,7 @@ def _cement_values(rng: random.Random, line: str, shift: str) -> dict:
         kwh_t += 2.6
         blaine += 150
         residue -= 1.5
-    clinker_f = rng.gauss(0.72 if product == "m400" else 0.85, 0.015)
+    clinker_f = rng.gauss(0.84 if product == "m400" else 0.92, 0.015)  # CEM II/A ≈ 0.84, CEM I ≈ 0.92
     gypsum_f = rng.uniform(0.044, 0.049)
     downtime, reason = 0.0, None
     # planted pattern: mill 2 stops more often, mostly because of the belt conveyor
@@ -55,7 +55,7 @@ def _cement_values(rng: random.Random, line: str, shift: str) -> dict:
         "energy_kwh": round(output * kwh_t, -1),
         "clinker_t": round(output * clinker_f, 1),
         "gypsum_t": round(output * gypsum_f, 1),
-        "additive_t": round(output * (1 - clinker_f - 0.047), 1),
+        "additive_t": round(output * max(0.0, 1 - clinker_f - gypsum_f), 1),  # CEM I: almost none
         "blaine_cm2g": round(blaine, -1),
         "residue45_pct": round(residue, 1),
         # SO3 comes mostly from gypsum, a little from clinker

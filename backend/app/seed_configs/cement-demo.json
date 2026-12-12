@@ -8,8 +8,8 @@
     {"id": "mill_2", "name": "წისქვილი 2", "aliases": ["მეორე წისქვილი", "მ2", "ცემენტის წისქვილი 2"]}
   ],
   "products": [
-    {"id": "m400", "name": "M400", "unit": "ტ", "aliases": ["400", "მ400", "CEM II 32.5"]},
-    {"id": "m500", "name": "M500", "unit": "ტ", "aliases": ["500", "მ500", "CEM I 42.5"]}
+    {"id": "m400", "name": "CEM II/A-P 32.5N", "unit": "ტ", "aliases": ["M400", "400", "32.5", "ცემი 2", "მ400"]},
+    {"id": "m500", "name": "CEM I 42.5R", "unit": "ტ", "aliases": ["M500", "500", "42.5", "ცემი 1", "პორტლანდცემენტი", "მ500"]}
   ],
   "shifts": [
     {"id": "day", "name": "დღის ცვლა", "start": "08:00", "end": "16:00", "aliases": ["დღე", "პირველი ცვლა"]},
@@ -51,8 +51,8 @@
   ],
   "norms": [
     {"metric": "kwh_per_t", "max": 32, "cost_per_unit_gel": 0.30, "multiplier_field": "output_t", "critical_ratio": 0.05},
-    {"metric": "clinker_factor", "product": "m400", "max": 0.75, "cost_per_unit_gel": 160, "multiplier_field": "output_t"},
-    {"metric": "clinker_factor", "product": "m500", "max": 0.88, "cost_per_unit_gel": 160, "multiplier_field": "output_t"},
+    {"metric": "clinker_factor", "product": "m400", "max": 0.88, "cost_per_unit_gel": 160, "multiplier_field": "output_t"},
+    {"metric": "clinker_factor", "product": "m500", "max": 0.95, "cost_per_unit_gel": 160, "multiplier_field": "output_t"},
     {"metric": "downtime", "max": 0.5, "cost_per_unit_gel": 400, "critical_ratio": 1.0},
     {"metric": "blaine", "min": 3500, "cost_per_unit_gel": 0, "critical_ratio": 0.05},
     {"metric": "residue45", "max": 12, "cost_per_unit_gel": 0, "critical_ratio": 0.2},

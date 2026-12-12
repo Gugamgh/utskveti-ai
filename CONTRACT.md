@@ -19,7 +19,7 @@ All numbers (metrics, GEL impact, stock) come from deterministic Python in `back
   "industry": "ცემენტი",
   "currency": "GEL",
   "lines":    [{ "id": "mill_2", "name": "წისქვილი 2", "aliases": ["მეორე წისქვილი"] }],
-  "products": [{ "id": "m500", "name": "M500", "unit": "ტ", "aliases": ["500"] }],
+  "products": [{ "id": "m500", "name": "CEM I 42.5R", "unit": "ტ", "aliases": ["M500", "500"] }],
   "shifts":   [{ "id": "night", "name": "ღამის ცვლა", "start": "00:00", "end": "08:00", "aliases": ["ღამე"] }],
   "materials": [{ "id": "gypsum", "name": "თაბაშირი", "unit": "ტ",
                   "price_gel": 60, "stock_min": 300, "reorder_qty": 1000 }],
@@ -91,14 +91,15 @@ Examples: `backend/app/seed_configs/cement-demo.json`, `cable-demo.json`.
 // OrderIn  (POST /orders)  — product accepts id, name or alias
 { "customer": "შპს „ბეტა ბეტონი“", "product": "m500", "qty": 12600, "due_date": "2026-12-15" }
 // Order
-{ "id": 2, "company_id": "...", "customer": "...", "product": "m500", "product_name": "M500", "qty": 12600,
+{ "id": 2, "company_id": "...", "customer": "...", "product": "m500", "product_name": "CEM I 42.5R", "qty": 12600,
   "unit": "ტ", "due_date": "2026-12-15", "created_at": "...", "produced_qty": 11619.2, "progress_pct": 92.2,
   "status": "open|in_progress|done|late" }
 // produced_qty is computed, not stored: confirmed output of that product with shift_date ≥ the order's
 // creation day, each record allocated to unfinished orders by earliest due_date. late = past due_date, not done.
 
 // ImportResult  (POST /import, multipart field "file": .xlsx or .csv)
-{ "imported": 2, "skipped": 1,
+{ "imported": 2, "skipped": 1,   // skipped = rows with errors
+  "duplicates": 3,   // rows with the same shift_date + values as a confirmed record (or an earlier row): not stored
   "errors": [{ "row": 4, "errors": [{ "key": "line", "error": "unknown lines item" }] }],   // first 50
   "mapping": { "გამოშვება (ტ)": "output_t", "თარიღი": "shift_date" },   // header -> field key or "shift_date"
   "mapping_source": "ai|fallback" }
@@ -138,7 +139,7 @@ If `WEB_PIN` is set in `.env`, every route except `/health` needs the header `X-
 | GET | `/companies/{cid}/report/daily?day=` | CC1 | = `daily_summary` |
 | POST | `/companies/{cid}/ask` | CC2 (`ai/qa.py`) | `{question}` → `{answer, tool_calls}` |
 | POST | `/onboarding/draft` | CC2 (`ai/onboarding.py`) | `{description, company_id?, name?}` → `{config, valid, errors}` |
-| POST | `/companies/{cid}/import` | Gio + Guga | xlsx/csv upload → `ImportResult`; source `import`, stock untouched |
+| POST | `/companies/{cid}/import` | Gio + Guga | xlsx/csv upload → `ImportResult`; source `import`, stock untouched, duplicates skipped |
 
 `RecordIn`: `{ "values": {...}, "source": "web", "status": "confirmed", "shift_date": "YYYY-MM-DD"?, "author"?, "raw_text"? }`.
 Ref values may be sent as id, name or alias — the backend maps them to ids.
