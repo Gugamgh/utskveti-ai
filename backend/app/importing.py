@@ -149,7 +149,8 @@ def parse_date(v: Any) -> str | None:
 def import_rows(conn: sqlite3.Connection, cfg: CompanyConfig, filename: str, headers: list[str],
                 rows: list[list[Any]], mapping: dict[str, str], mapping_source: str) -> ImportResult:
     col = {key: headers.index(h) for h, key in mapping.items()}
-    imported, skipped, errors = 0, 0, []
+    imported, skipped, duplicates, errors = 0, 0, 0, []
+    seen = _existing_keys(conn, cfg)
     for n, row in enumerate(rows, start=2):  # row 1 is the header
         values = {key: row[i] for key, i in col.items() if key != DATE_KEY and row[i] not in (None, "")}
         row_errors: list[FieldError] = []
@@ -167,6 +168,11 @@ def import_rows(conn: sqlite3.Connection, cfg: CompanyConfig, filename: str, hea
             if len(errors) < MAX_ERRORS:
                 errors.append(ImportRowError(row=n, errors=row_errors))
             continue
+        dedup_key = _record_key(shift_date, clean)
+        if dedup_key in seen:
+            duplicates += 1
+            continue
+        seen.add(dedup_key)
         cur = conn.execute(
             """INSERT INTO records (company_id, created_at, shift_date, source, author, raw_text, status, values_json)
                VALUES (?, ?, ?, 'import', NULL, ?, 'confirmed', ?)""",
@@ -174,5 +180,19 @@ def import_rows(conn: sqlite3.Connection, cfg: CompanyConfig, filename: str, hea
         )
         engine.process_record(conn, cfg, cur.lastrowid, apply_stock=False)
         imported += 1
-    return ImportResult(imported=imported, skipped=skipped, errors=errors, mapping=mapping,
-                        mapping_source=mapping_source)
+    return ImportResult(imported=imported, skipped=skipped, duplicates=duplicates, errors=errors,
+                        mapping=mapping, mapping_source=mapping_source)
+
+
+def _record_key(shift_date: str, values: dict[str, Any]) -> tuple[str, str]:
+    # numbers as float: stored records may hold 0 where a parsed row holds 0.0
+    norm = {k: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+            for k, v in values.items() if v is not None}
+    return shift_date, json.dumps(norm, sort_keys=True, ensure_ascii=False)
+
+
+def _existing_keys(conn: sqlite3.Connection, cfg: CompanyConfig) -> set[tuple[str, str]]:
+    """Date + values of every confirmed record, so re-importing a file (or our own CSV export) adds nothing."""
+    rows = conn.execute(
+        "SELECT shift_date, values_json FROM records WHERE company_id = ? AND status = 'confirmed'", (cfg.id,))
+    return {_record_key(r["shift_date"], json.loads(r["values_json"])) for r in rows}

@@ -171,6 +171,26 @@ def test_import_csv_fallback_mapping():
     assert c.get(f"{API}/stock").json() == stock_before  # imports never touch stock
 
 
+def test_import_skips_duplicates():
+    c = fresh_client()
+    count = len(c.get(f"{API}/records", params={"limit": 1000}).json())
+    # our own export, imported back: every row already exists
+    exported = c.get(f"{API}/export/records.csv").content
+    r = c.post(f"{API}/import", files={"file": ("export.csv", exported, "text/csv")})
+    assert r.status_code == 200, r.text
+    assert r.json()["imported"] == 0 and r.json()["duplicates"] == count
+    # a row repeated inside one file is stored once; a second upload stores nothing
+    csv_text = ("თარიღი;წისქვილი;ცვლა;მარკა;გამოშვება (ტ);ელექტროენერგია;კლინკერი;თაბაშირი\n"
+                "10.12.2026;წისქვილი 1;დღე;M500;401,5;12 300;341;18\n"
+                "10.12.2026;წისქვილი 1;დღე;M500;401,5;12 300;341;18\n")
+    file = {"file": ("shifts.csv", csv_text.encode(), "text/csv")}
+    body = c.post(f"{API}/import", files=file).json()
+    assert body["imported"] == 1 and body["duplicates"] == 1 and body["skipped"] == 0
+    body = c.post(f"{API}/import", files=file).json()
+    assert body["imported"] == 0 and body["duplicates"] == 2
+    assert len(c.get(f"{API}/records", params={"limit": 1000}).json()) == count + 1
+
+
 def test_web_pin():
     c = fresh_client()
     settings.WEB_PIN = "1234"

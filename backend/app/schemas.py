@@ -289,7 +289,8 @@ class ImportRowError(BaseModel):
 
 class ImportResult(BaseModel):
     imported: int
-    skipped: int
+    skipped: int  # rows with errors
+    duplicates: int = 0  # rows identical (date + values) to a confirmed record or an earlier row; not stored
     errors: list[ImportRowError]  # first 50
     mapping: dict[str, str]  # file header -> report field key (or "shift_date")
     mapping_source: Literal["ai", "fallback"]
