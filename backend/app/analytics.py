@@ -134,6 +134,52 @@ def daily_summary(conn: sqlite3.Connection, cfg: CompanyConfig, day: str | None 
     }
 
 
+def orders_status(conn: sqlite3.Connection, cfg: CompanyConfig) -> list[dict]:
+    """Every order with produced_qty / progress_pct / status, earliest due date first.
+
+    produced_qty is computed, not stored: confirmed output of the order's product with shift_date on or after
+    the order's creation day, allocated record by record to the unfinished orders with the earliest due_date.
+    """
+    today = date.today().isoformat()
+    orders = [dict(r) for r in conn.execute(
+        "SELECT * FROM orders WHERE company_id = ? ORDER BY due_date, id", (cfg.id,))]
+    for o in orders:
+        o["produced_qty"] = 0.0
+    output_key, product_key = cfg.key_for_role("output"), cfg.key_for_ref("products")
+    if orders and output_key and product_key:
+        first_day = min(o["created_at"][:10] for o in orders)
+        rows = conn.execute(
+            """SELECT shift_date, values_json FROM records WHERE company_id = ? AND status = 'confirmed'
+               AND shift_date >= ? ORDER BY shift_date, id""", (cfg.id, first_day))
+        for r in rows:
+            v = json.loads(r["values_json"])
+            left = float(v.get(output_key) or 0)
+            for o in orders:
+                if left <= 0:
+                    break
+                if o["product"] != v.get(product_key) or o["created_at"][:10] > r["shift_date"]:
+                    continue
+                take = min(left, o["qty"] - o["produced_qty"])
+                if take > 0:
+                    o["produced_qty"] += take
+                    left -= take
+    units = {p.id: p.unit for p in cfg.products}
+    out = []
+    for o in orders:
+        done = o["produced_qty"] >= o["qty"] - 1e-9
+        status = ("done" if done else "late" if o["due_date"] < today
+                  else "in_progress" if o["produced_qty"] > 0 else "open")
+        out.append({
+            "id": o["id"], "company_id": o["company_id"], "customer": o["customer"], "product": o["product"],
+            "product_name": cfg.name_of("products", o["product"]), "qty": o["qty"],
+            "unit": units.get(o["product"], ""), "due_date": o["due_date"], "created_at": o["created_at"],
+            "produced_qty": round(o["produced_qty"], 2),
+            "progress_pct": round(min(o["produced_qty"] / o["qty"], 1.0) * 100, 1),
+            "status": status,
+        })
+    return out
+
+
 # name -> function; Q&A tools and GET /analytics/{name} use this registry
 ANALYTICS = {
     "losses_by": losses_by,
@@ -141,4 +187,5 @@ ANALYTICS = {
     "downtime_reasons": downtime_reasons,
     "stock_status": stock_status,
     "daily_summary": daily_summary,
+    "orders_status": orders_status,
 }
