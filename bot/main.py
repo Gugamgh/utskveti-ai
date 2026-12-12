@@ -42,6 +42,14 @@ OPERATORS = {_phone(p) for p in os.getenv("OPERATOR_PHONES", "").split(",") if p
 def allowed(phone: str) -> bool:
     return not OPERATORS or phone in OPERATORS or phone == DIRECTOR
 
+
+def is_question(text: str) -> bool:
+    """Director-only phone: everything is a question. If the director is also an operator
+    (one phone for the demo), only "…?" or „კითხვა …“ is a question; the rest is a shift report."""
+    if DIRECTOR not in OPERATORS:
+        return True
+    return text.rstrip().endswith("?") or text.lower().startswith(("კითხვა", "kitxva"))
+
 RECORD_BUTTONS = [("rec:ok", "✅ დადასტურება"), ("rec:edit", "✏️ შესწორება"), ("rec:cancel", "✖ გაუქმება")]
 
 # in-memory state is enough for the demo: phone -> {"values": {...}, "raw": [...]}
@@ -157,7 +165,7 @@ async def handle_text(phone: str, text: str, name: str) -> None:
     elif word in texts.CANCEL_WORDS:
         drafts.pop(phone, None)
         await wa.send_text(phone, texts.CANCELLED)
-    elif phone == DIRECTOR and phone not in drafts:
+    elif phone == DIRECTOR and phone not in drafts and is_question(text):
         await answer_question(phone, text)
     else:
         await parse_into_draft(phone, text, None)
