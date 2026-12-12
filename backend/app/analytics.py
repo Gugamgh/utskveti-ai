@@ -27,8 +27,13 @@ def _records(conn: sqlite3.Connection, cfg: CompanyConfig, days: int) -> list[di
                  metrics=json.loads(r["metrics_json"])) for r in rows]
 
 
+LOSSES_GROUP_BY = ("line", "product", "shift", "metric", "date")
+
+
 def losses_by(conn: sqlite3.Connection, cfg: CompanyConfig, group_by: str = "line", days: int = 7) -> list[dict]:
     """GEL lost through norm deviations, grouped by line | product | shift | metric | date."""
+    if group_by not in LOSSES_GROUP_BY:
+        raise ValueError(f"group_by must be one of {', '.join(LOSSES_GROUP_BY)}, not {group_by!r}")
     records = {r["id"]: r for r in _records(conn, cfg, days)}
     alerts = conn.execute(
         "SELECT record_id, metric, impact_gel FROM alerts WHERE company_id = ? AND kind = 'norm'",

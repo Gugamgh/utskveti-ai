@@ -302,7 +302,11 @@ def analytics(cid: str, name: str, group_by: str | None = None, days: int | None
     params = {k: v for k, v in dict(group_by=group_by, days=days, metric=metric, line=line, day=day).items()
               if v is not None and k in inspect.signature(fn).parameters}
     with db.session() as conn:
-        return fn(conn, _config(conn, cid), **params)
+        cfg = _config(conn, cid)
+        try:
+            return fn(conn, cfg, **params)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
 
 
 @router.get("/companies/{cid}/report/daily")
