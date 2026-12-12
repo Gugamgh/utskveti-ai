@@ -23,6 +23,7 @@ AI_ERROR = "ვერ გავიგე 😕 სცადეთ თავიდ
 AI_LIMIT = "AI-ის დღიური ლიმიტი ამოიწურა. სცადეთ მოგვიანებით ან შეიყვანეთ ჩანაწერი ვებ პანელიდან."
 UNSUPPORTED = "ამ ტიპის შეტყობინებას ვერ ვამუშავებ. მომწერეთ ტექსტი ან გამოგზავნეთ ხმოვანი."
 ERROR = "შეცდომა მოხდა, სცადეთ თავიდან."
+NOT_ALLOWED = "ეს ნომერი სისტემაში რეგისტრირებული არ არის. მიმართეთ წარმოების ხელმძღვანელს."
 
 
 def _fmt(x: Any) -> str:
@@ -32,8 +33,8 @@ def _fmt(x: Any) -> str:
     return str(x)
 
 
-def record_summary(values: dict, config: dict) -> str:
-    """One line per filled field, ids shown as names."""
+def record_summary(values: dict, config: dict, warnings: list[dict] | None = None) -> str:
+    """One line per filled field, ids shown as names; plausibility warnings on top."""
     names = {ref: {e["id"]: e["name"] for e in config[ref]} for ref in ("lines", "products", "shifts")}
     lines = []
     for f in config["report_fields"]:
@@ -43,11 +44,17 @@ def record_summary(values: dict, config: dict) -> str:
         if f["type"] == "ref":
             v = names[f["ref"]].get(v, v)
         unit = f" {f['unit']}" if f.get("unit") else ""
-        lines.append(f"• {f['label']}: {_fmt(v)}{unit}")
-    return "გთხოვთ შეამოწმოთ:\n" + "\n".join(lines)
+        mark = " ⚠️" if any(w["key"] == f["key"] for w in warnings or []) else ""
+        lines.append(f"• {f['label']}: {_fmt(v)}{unit}{mark}")
+    head = ""
+    if warnings:
+        head = "⚠️ " + "\n⚠️ ".join(w["message"] for w in warnings) + "\nთუ სწორია, დაადასტურეთ; თუ არა — შეასწორეთ.\n\n"
+    return head + "გთხოვთ შეამოწმოთ:\n" + "\n".join(lines)
 
 
 def alert(a: dict) -> str:
+    if a["kind"] == "mismatch":  # meter vs operator
+        return f"🔍 {a['message']}"
     icon = "🔴" if a["severity"] == "critical" else "🟠"
     return f"{icon} {a['message']}"
 
