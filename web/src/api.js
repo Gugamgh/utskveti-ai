@@ -1,24 +1,57 @@
 // All backend calls. Endpoints are documented in CONTRACT.md.
 
-async function call(method, path, body) {
+// ---- PIN (backend WEB_PIN): kept for this browser tab only, sent as X-PIN on every call
+const PIN_KEY = 'utskveta_pin'
+export const getPin = () => sessionStorage.getItem(PIN_KEY) ?? ''
+export const setPin = (pin) => (pin ? sessionStorage.setItem(PIN_KEY, pin) : sessionStorage.removeItem(PIN_KEY))
+export const PIN_REQUIRED = 'utskveta:pin-required' // window event; App shows the PIN screen
+
+async function send(method, path, { json, form } = {}) {
+  const headers = {}
+  if (getPin()) headers['X-PIN'] = getPin()
+  if (json !== undefined) headers['Content-Type'] = 'application/json'
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    headers,
+    body: json !== undefined ? JSON.stringify(json) : form,
   })
-  const data = await res.json().catch(() => null)
-  if (!res.ok) {
-    const err = new Error(typeof data?.detail === 'string' ? data.detail : JSON.stringify(data?.detail ?? res.statusText))
-    err.status = res.status
-    err.fieldErrors = data?.detail?.field_errors ?? null // 422: [{key, error}]
-    throw err
+  if (res.status === 401) {
+    setPin('')
+    window.dispatchEvent(new Event(PIN_REQUIRED))
   }
-  return data
+  return res
+}
+
+async function fail(res) {
+  const data = await res.json().catch(() => null)
+  const err = new Error(typeof data?.detail === 'string' ? data.detail : JSON.stringify(data?.detail ?? res.statusText))
+  err.status = res.status
+  err.fieldErrors = data?.detail?.field_errors ?? null // 422: [{key, error}]
+  return err
+}
+
+async function call(method, path, body) {
+  const res = await send(method, path, { json: body })
+  if (!res.ok) throw await fail(res)
+  return res.json()
+}
+
+// Fetch a file with the PIN header and hand it to the browser as a download.
+export async function download(url) {
+  const res = await send('GET', url.replace(/^\/api/, ''))
+  if (!res.ok) throw await fail(res)
+  const name = res.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/)?.[1] ?? 'export.csv'
+  const href = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href, download: name })
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(href), 1000)
 }
 
 const c = (cid) => `/companies/${cid}`
 
-// Plain download links for accounting software (FINA / ORIS / 1C). kind: 'records' | 'stock'
+// Download URLs for accounting software (FINA / ORIS / 1C). kind: 'records' | 'stock'
 export const exportUrl = (cid, kind, { from, to } = {}) => {
   const q = new URLSearchParams(Object.entries({ from, to }).filter(([, v]) => v))
   return `/api${c(cid)}/export/${kind}.csv${q.size ? `?${q}` : ''}`
@@ -43,14 +76,9 @@ export const api = {
   importFile: async (cid, file) => {
     const form = new FormData()
     form.append('file', file)
-    const res = await fetch(`/api${c(cid)}/import`, { method: 'POST', body: form })
-    const data = await res.json().catch(() => null)
-    if (!res.ok) {
-      const err = new Error(typeof data?.detail === 'string' ? data.detail : JSON.stringify(data?.detail ?? res.statusText))
-      err.status = res.status
-      throw err
-    }
-    return data
+    const res = await send('POST', `${c(cid)}/import`, { form })
+    if (!res.ok) throw await fail(res)
+    return res.json()
   },
   decide: (cid, id, decision) => call('POST', `${c(cid)}/purchase-requests/${id}/${decision}`),
   analytics: (cid, name, params = {}) =>
