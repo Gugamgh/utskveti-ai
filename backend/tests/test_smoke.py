@@ -219,8 +219,37 @@ def test_web_pin():
     assert c.get("/api/companies").status_code == 200
 
 
+def test_demo_reset():
+    c = fresh_client()
+    # off by default: the route does not exist
+    assert c.post("/api/demo/reset").status_code == 404
+    # a demo run: live record takes gypsum below minimum -> purchase request; plus an order and a reading
+    assert c.post(f"{API}/records", json=record("mill_2", "night", gypsum_t=20)).json()["purchase_requests"]
+    c.post(f"{API}/orders", json={"customer": "ტესტი", "product": "m500", "qty": 100, "due_date": TODAY})
+    c.post(f"{API}/readings", json={"shift_date": TODAY, "line": "mill_1", "shift": "day", "value": 12000})
+    settings.DEMO_RESET = True
+    try:
+        r = c.post("/api/demo/reset")
+        assert r.status_code == 200, r.text
+        assert r.json() == {"ok": True, "companies": ["cement-demo", "cable-demo"], "records": 84, "orders": 5}
+        # back to the seeded state, so the same live record creates the purchase request again
+        assert c.get(f"{API}/purchase-requests").json() == []
+        assert c.get(f"{API}/readings").json() == []
+        assert len(c.get(f"{API}/orders").json()) == 5
+        gypsum = next(s for s in c.get(f"{API}/stock").json() if s["material_id"] == "gypsum")
+        assert gypsum["qty"] == 315
+        assert c.post(f"{API}/records", json=record("mill_2", "night", gypsum_t=20)).json()["purchase_requests"]
+        # PIN applies like on every other route
+        settings.WEB_PIN = "1234"
+        assert c.post("/api/demo/reset").status_code == 401
+        assert c.post("/api/demo/reset", headers={"X-PIN": "1234"}).status_code == 200
+    finally:
+        settings.DEMO_RESET = False
+        settings.WEB_PIN = ""
+
+
 if __name__ == "__main__":
-    tests = [(n, f) for n, f in list(globals().items()) if n.startswith("test_")]
+    tests =[(n, f) for n, f in list(globals().items()) if n.startswith("test_")]
     failed = 0
     for name, fn in tests:
         try:

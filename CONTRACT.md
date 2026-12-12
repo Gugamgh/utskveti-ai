@@ -117,6 +117,7 @@ If `WEB_PIN` is set in `.env`, every route except `/health` needs the header `X-
 | Method | Path | Owner | Notes |
 |---|---|---|---|
 | GET | `/health` | CC1 | never needs X-PIN |
+| POST | `/demo/reset` | Gio | demo only: wipes the DB and seeds the demo again → `{ok, companies, records, orders}`. Needs `DEMO_RESET=1` in `.env`, else 404; X-PIN like any route |
 | GET | `/companies` | CC1 | `[{id, name, industry}]` |
 | GET / PUT | `/companies/{cid}/config` | CC1 | PUT validates the full CompanyConfig |
 | GET | `/companies/{cid}/record-schema` | CC1 | JSON Schema for one record — input of `ai.parser` |
