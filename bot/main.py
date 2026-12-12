@@ -231,7 +231,11 @@ async def receive(request: Request, background: BackgroundTasks) -> dict:
     for entry in body.get("entry", []):
         for change in entry.get("changes", []):
             value = change.get("value", {})
-            names = {c["wa_id"]: c.get("profile", {}).get("name", c["wa_id"]) for c in value.get("contacts", [])}
+            log.info("webhook event: field=%s messages=%s statuses=%s errors=%s", change.get("field"),
+                     [(m.get("from"), m.get("type")) for m in value.get("messages", [])],
+                     [(s.get("recipient_id"), s.get("status")) for s in value.get("statuses", [])],
+                     [s.get("errors") for s in value.get("statuses", []) if s.get("errors")])
+            names ={c["wa_id"]: c.get("profile", {}).get("name", c["wa_id"]) for c in value.get("contacts", [])}
             for msg in value.get("messages", []):  # status updates (sent/read) have no "messages"
                 if msg["id"] in _seen:
                     continue

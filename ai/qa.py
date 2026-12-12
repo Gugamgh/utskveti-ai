@@ -56,7 +56,13 @@ def bind_tools(conn, cfg, analytics: dict[str, Callable]) -> list[Callable]:
         """ერთი დღის შეჯამება: გამოშვება, დანაკარგი ₾, გაფრთხილებები. day: YYYY-MM-DD ან ცარიელი დღევანდელისთვის."""
         return analytics["daily_summary"](conn, cfg, day=day or None)
 
-    return [losses_by, metric_trend, downtime_reasons, stock_status, daily_summary]
+    def orders_status() -> list:
+        """შეკვეთები: კლიენტი, პროდუქტი, რაოდენობა, ვადა, დამზადებული რაოდენობა, პროგრესი % და სტატუსი
+        (open | in_progress | done | late). „რომელი შეკვეთა აგვიანებს?“-სთვის."""
+        return analytics["orders_status"](conn, cfg)
+
+    tools = [losses_by, metric_trend, downtime_reasons, stock_status, daily_summary]
+    return tools + [orders_status] if "orders_status" in analytics else tools
 
 
 def answer(question: str, cfg, *, tools: list[Callable]) -> dict[str, Any]:
