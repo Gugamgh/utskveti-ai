@@ -171,6 +171,21 @@ def test_import_csv_fallback_mapping():
     assert c.get(f"{API}/stock").json() == stock_before  # imports never touch stock
 
 
+def test_metric_trend_product_filter():
+    c = fresh_client()
+    url = f"{API}/analytics/metric_trend"
+    # clinker norms are per product: no single norm line across all products
+    mixed = c.get(url, params={"metric": "clinker_factor"}).json()
+    assert mixed["norm_max"] is None and mixed["points"]
+    cem1 = c.get(url, params={"metric": "clinker_factor", "product": "m500"}).json()
+    cem2 = c.get(url, params={"metric": "clinker_factor", "product": "m400"}).json()
+    assert cem1["norm_max"] == 0.95 and cem2["norm_max"] == 0.88
+    assert min(p["value"] for p in cem1["points"]) > max(p["value"] for p in cem2["points"])
+    # a general norm still shows with or without filters
+    for params in ({}, {"product": "m500"}, {"line": "mill_2"}):
+        assert c.get(url, params={"metric": "kwh_per_t", **params}).json()["norm_max"] == 32
+
+
 def test_import_skips_duplicates():
     c = fresh_client()
     count = len(c.get(f"{API}/records", params={"limit": 1000}).json())

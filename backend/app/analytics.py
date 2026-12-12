@@ -62,20 +62,30 @@ def losses_by(conn: sqlite3.Connection, cfg: CompanyConfig, group_by: str = "lin
 
 
 def metric_trend(conn: sqlite3.Connection, cfg: CompanyConfig, metric: str, days: int = 14,
-                 line: str | None = None) -> dict:
-    """Daily average of a metric, optionally for one line, with its norm."""
-    line_key = cfg.key_for_ref("lines")
+                 line: str | None = None, product: str | None = None) -> dict:
+    """Daily average of a metric, optionally for one line and/or one product, with the norm that applies.
+
+    A norm set for one line or product is shown only when the trend is filtered to it: across all products a
+    per-product limit (e.g. clinker share of CEM I vs CEM II) would be the wrong line on the chart.
+    """
+    line_key, product_key = cfg.key_for_ref("lines"), cfg.key_for_ref("products")
     per_day: dict[str, list[float]] = defaultdict(list)
     for r in _records(conn, cfg, days):
         if line and r["values"].get(line_key) != line:
             continue
+        if product and r["values"].get(product_key) != product:
+            continue
         v = r["metrics"].get(metric)
         if v is not None:
             per_day[r["date"]].append(v)
-    norm = next((n for n in cfg.norms if n.metric == metric and (n.line in (None, line))), None)
+    norms = [n for n in cfg.norms
+             if n.metric == metric and n.line in (None, line) and n.product in (None, product)]
+    # most specific first: a norm for this line/product beats a general one
+    norm = max(norms, key=lambda n: (n.line is not None) + (n.product is not None), default=None)
     m = next((m for m in cfg.metrics if m.id == metric), None)
     return {
         "metric": metric, "label": m.label if m else metric, "unit": m.unit if m else "",
+        "line": line, "product": product,
         "norm_max": norm.max if norm else None, "norm_min": norm.min if norm else None,
         "points": [{"date": d, "value": round(sum(v) / len(v), 3)} for d, v in sorted(per_day.items())],
     }
