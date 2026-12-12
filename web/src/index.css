@@ -17,3 +17,17 @@ body {
 .num {
   font-variant-numeric: tabular-nums;
 }
+
+/* A new alert arriving on the dashboard: flash, then a soft tint while it is still "new". */
+@keyframes alert-arrive {
+  0%, 30%, 60% { background-color: #fde68a; box-shadow: inset 4px 0 0 #bf4c0a; }
+  15%, 45% { background-color: #fff7ed; }
+  100% { background-color: #fff7ed; box-shadow: inset 4px 0 0 #bf4c0a; }
+}
+.alert-new {
+  animation: alert-arrive 2.4s ease-out both;
+  padding-left: 0.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert-new { animation: none; background-color: #fff7ed; box-shadow: inset 4px 0 0 #bf4c0a; }
+}
