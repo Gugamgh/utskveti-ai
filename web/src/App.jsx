@@ -3,6 +3,7 @@ import { api } from './api.js'
 import Dashboard from './pages/Dashboard.jsx'
 import Records from './pages/Records.jsx'
 import NewRecord from './pages/NewRecord.jsx'
+import Orders from './pages/Orders.jsx'
 import Approvals from './pages/Approvals.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Ask from './pages/Ask.jsx'
@@ -11,6 +12,7 @@ const TABS = [
   { id: 'dashboard', label: 'მიმოხილვა', Page: Dashboard },
   { id: 'new-record', label: 'ახალი ჩანაწერი', Page: NewRecord },
   { id: 'records', label: 'ჩანაწერები', Page: Records },
+  { id: 'orders', label: 'შეკვეთები', Page: Orders },
   { id: 'approvals', label: 'დამტკიცებები', Page: Approvals },
   { id: 'ask', label: 'კითხვა', Page: Ask },
   { id: 'onboarding', label: 'ახალი ქარხანა', Page: Onboarding },
@@ -67,7 +69,7 @@ export default function App() {
       <main className="mx-auto max-w-6xl px-4 py-6">
         {error && <p className="mb-4 rounded bg-red-100 p-3 text-red-800">{error}</p>}
         {(cid || tab === 'onboarding') && (
-          <Page key={cid} cid={cid} onCompanySaved={(id) => { loadCompanies(id); setTab('dashboard') }} />
+          <Page key={cid} cid={cid} go={setTab} onCompanySaved={(id) => { loadCompanies(id); setTab('dashboard') }} />
         )}
       </main>
     </div>

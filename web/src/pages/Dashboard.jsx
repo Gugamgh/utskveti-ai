@@ -5,43 +5,58 @@ import usePoll from '../usePoll.js'
 async function load(cid) {
   const config = await api.config(cid)
   const metric = config.norms[0]?.metric ?? config.metrics[0]?.id
-  const [report, losses, trend, alerts, stock, prs] = await Promise.all([
+  const [report, losses, trend, alerts, stock, prs, orders] = await Promise.all([
     api.dailyReport(cid),
     api.analytics(cid, 'losses_by', { group_by: 'line', days: 14 }),
     metric ? api.analytics(cid, 'metric_trend', { metric, days: 14 }) : null,
     api.alerts(cid, 8),
     api.stock(cid),
     api.purchaseRequests(cid),
+    api.orders(cid).catch(() => null), // older backend without orders → tile hidden
   ])
-  return { config, report, losses, trend, alerts, stock, prs }
+  return { config, report, losses, trend, alerts, stock, prs, orders }
 }
 
-function Tile({ label, value, tone }) {
-  return (
-    <div className="rounded border border-concrete-300 bg-white p-4">
+function Tile({ label, value, tone, onClick }) {
+  const body = (
+    <>
       <div className="text-xs uppercase tracking-wide text-concrete-500">{label}</div>
       <div className={`num mt-1 text-2xl font-bold ${tone === 'bad' ? 'text-signal' : ''}`}>{value}</div>
-    </div>
+    </>
   )
+  const cls = 'rounded border border-concrete-300 bg-white p-4 text-left'
+  return onClick
+    ? <button onClick={onClick} className={`${cls} hover:border-concrete-500`}>{body}</button>
+    : <div className={cls}>{body}</div>
 }
 
-export default function Dashboard({ cid }) {
+export default function Dashboard({ cid, go }) {
   const { data, error } = usePoll(() => load(cid), [cid])
   if (error) return <p className="text-red-700">{error}</p>
   if (!data) return <p className="text-concrete-500">იტვირთება…</p>
-  const { report, losses, trend, alerts, stock, prs } = data
+  const { report, losses, trend, alerts, stock, prs, orders } = data
   const pending = prs.filter((p) => p.status === 'pending').length
   const low = stock.filter((s) => s.below_min).length
   const output = report.output.map((o) => `${num(o.qty, 0)} ${o.unit}`).join(' · ') || '—'
+  const lateOrders = orders?.filter((o) => o.status === 'late').length ?? 0
+  const activeOrders = orders?.filter((o) => o.status !== 'done').length ?? 0
   const maxLoss = Math.max(1, ...losses.map((l) => l.impact_gel))
 
   return (
     <div className="grid gap-6">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 ${orders ? 'md:grid-cols-3 lg:grid-cols-5' : 'md:grid-cols-4'}`}>
         <Tile label="დღევანდელი გამოშვება" value={output} />
         <Tile label="დღეს ნორმიდან გადახრა" value={gel(report.impact_gel_total)} tone={report.impact_gel_total > 0 ? 'bad' : null} />
         <Tile label="დასამტკიცებელი შესყიდვა" value={pending} tone={pending ? 'bad' : null} />
         <Tile label="მარაგი ზღვარს ქვემოთ" value={low} tone={low ? 'bad' : null} />
+        {orders && (
+          <Tile
+            label="შეკვეთები"
+            value={lateOrders ? `${lateOrders} აგვიანებს` : `${activeOrders} აქტიური`}
+            tone={lateOrders ? 'bad' : null}
+            onClick={go ? () => go('orders') : undefined}
+          />
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">

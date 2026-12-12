@@ -30,6 +30,9 @@ export const api = {
   alerts: (cid, limit = 20) => call('GET', `${c(cid)}/alerts?limit=${limit}`),
   stock: (cid) => call('GET', `${c(cid)}/stock`),
   purchaseRequests: (cid) => call('GET', `${c(cid)}/purchase-requests`),
+  orders: (cid) => call('GET', `${c(cid)}/orders`),
+  // order: { customer, product (id), qty, due_date: YYYY-MM-DD }
+  createOrder: (cid, order) => call('POST', `${c(cid)}/orders`, order),
   decide: (cid, id, decision) => call('POST', `${c(cid)}/purchase-requests/${id}/${decision}`),
   analytics: (cid, name, params = {}) =>
     call('GET', `${c(cid)}/analytics/${name}?${new URLSearchParams(params)}`),
