@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Response, UploadFile
 from pydantic import ValidationError
 
-from . import db, engine, export, importing
+from . import db, engine, export, importing, seed, settings
 from .analytics import ANALYTICS, daily_summary
 from .schemas import (Alert, AskIn, AskOut, CheckIn, CheckOut, CompanyConfig, CompanySummary, ImportResult,
                       OnboardingIn, OnboardingOut, Order, OrderIn, PurchaseRequest, Reading, ReadingIn,
@@ -28,6 +28,16 @@ def _config(conn, company_id: str) -> CompanyConfig:
 @router.get("/health")
 def health() -> dict:
     return {"ok": True}
+
+
+@router.post("/demo/reset")
+def demo_reset() -> dict:
+    """Wipe everything and seed the demo again (cement-demo history + orders, cable-demo config).
+    Only when DEMO_RESET is on; otherwise 404, as if the route did not exist. Needs X-PIN like any /api call."""
+    if not settings.DEMO_RESET:
+        raise HTTPException(404, "Not Found")
+    with db.session() as conn:
+        return {"ok": True, **seed.reset(conn)}
 
 
 # ---------------------------------------------------------------- companies & config

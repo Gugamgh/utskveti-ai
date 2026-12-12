@@ -125,18 +125,38 @@ def seed_orders(conn, cfg: CompanyConfig) -> int:
     return len(orders)
 
 
+def reset(conn, include_cable: bool = True) -> dict:
+    """Empty every table and seed the demo again, in the caller's transaction.
+
+    Used by POST /api/demo/reset while the server runs, so it clears rows instead of deleting the file
+    (Windows cannot delete an open SQLite file). Companies added through onboarding are removed too.
+    """
+    tables = [r["name"] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+    for table in sorted(tables, key=lambda t: t == "companies"):  # companies last: records reference them
+        conn.execute(f'DELETE FROM "{table}"')
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").fetchone():
+        conn.execute("DELETE FROM sqlite_sequence")  # ids start from 1 again
+    cement = load_config("cement-demo")
+    db.save_company(conn, cement)
+    records = seed_cement_history(conn, cement)
+    orders = seed_orders(conn, cement)
+    companies = [cement.id]
+    if include_cable:
+        db.save_company(conn, load_config("cable-demo"))
+        companies.append("cable-demo")
+    return {"companies": companies, "records": records, "orders": orders}
+
+
 def main() -> None:
     if DATABASE_PATH.exists():
         DATABASE_PATH.unlink()
     db.init_db()
     with db.session() as conn:
-        cement = load_config("cement-demo")
-        db.save_company(conn, cement)
-        n = seed_cement_history(conn, cement)
-        print(f"cement-demo: {n} records, {seed_orders(conn, cement)} orders")
-        if "--all" in sys.argv:
-            db.save_company(conn, load_config("cable-demo"))
-            print("cable-demo: config only")
+        out = reset(conn, include_cable="--all" in sys.argv)
+    print(f"cement-demo: {out['records']} records, {out['orders']} orders")
+    if "cable-demo" in out["companies"]:
+        print("cable-demo: config only")
     print(f"database: {DATABASE_PATH}")
 
 
