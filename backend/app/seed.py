@@ -27,26 +27,39 @@ def load_config(company_id: str) -> CompanyConfig:
     return CompanyConfig.model_validate_json((CONFIGS / f"{company_id}.json").read_text(encoding="utf-8"))
 
 
+DOWNTIME_REASONS = ["ლენტური კონვეიერი", "სეპარატორი", "ელექტრობა", "ნედლეულის მიწოდება", "ციკლონის გაჭედვა",
+                    "სველი მასალის გაჭედვა სადინარში", "ლენტზე ნარჩენი"]
+
+
 def _cement_values(rng: random.Random, line: str, shift: str) -> dict:
     product = rng.choice(["m400", "m500", "m500"])
     output = rng.uniform(370, 430)
     kwh_t = rng.gauss(30.6, 0.7)
-    if line == "mill_2" and shift == "night":  # planted anomaly: mill 2 night shift wastes energy
+    blaine = rng.gauss(3780 if product == "m500" else 3640, 60)
+    residue = rng.gauss(8.5 if product == "m500" else 10.0, 0.9)
+    if line == "mill_2" and shift == "night":  # planted anomaly: mill 2 night shift wastes energy (over-grinds)
         kwh_t += 2.6
+        blaine += 150
+        residue -= 1.5
     clinker_f = rng.gauss(0.72 if product == "m400" else 0.85, 0.015)
+    gypsum_f = rng.uniform(0.044, 0.049)
     downtime, reason = 0.0, None
     # planted pattern: mill 2 stops more often, mostly because of the belt conveyor
     if rng.random() < (0.25 if line == "mill_2" else 0.1):
         downtime = rng.choice([0.5, 1, 1, 1.5, 2])
-        reason = rng.choices(["ლენტური კონვეიერი", "სეპარატორი", "ელექტრობა", "ნედლეულის მიწოდება"],
-                             weights=[6 if line == "mill_2" else 1, 2, 1, 2])[0]
+        weights = [10, 2, 1, 2, 1, 2, 1] if line == "mill_2" else [1, 2, 1, 2, 1, 1, 1]
+        reason = rng.choices(DOWNTIME_REASONS, weights=weights)[0]
     v = {
         "line": line, "shift": shift, "product": product,
         "output_t": round(output, 1),
         "energy_kwh": round(output * kwh_t, -1),
         "clinker_t": round(output * clinker_f, 1),
-        "gypsum_t": round(output * rng.uniform(0.044, 0.049), 1),
+        "gypsum_t": round(output * gypsum_f, 1),
         "additive_t": round(output * (1 - clinker_f - 0.047), 1),
+        "blaine_cm2g": round(blaine, -1),
+        "residue45_pct": round(residue, 1),
+        # SO3 comes mostly from gypsum, a little from clinker
+        "so3_pct": round(gypsum_f * 100 * 0.42 + clinker_f * 0.9 + rng.gauss(0, 0.08), 2),
         "downtime_h": downtime,
     }
     if reason:
@@ -78,6 +91,40 @@ def seed_cement_history(conn, cfg: CompanyConfig, days: int = 14) -> int:
     return n
 
 
+def seed_orders(conn, cfg: CompanyConfig) -> int:
+    """Demo orders sized from the seeded production so the dashboard shows every status:
+    done, almost done (~92 %), late (~70 %), open. Customers are fictional."""
+    created = date.today() - timedelta(days=13)
+    created_at = f"{created.isoformat()}T09:00:00"
+
+    def produced(product: str) -> float:
+        rows = conn.execute(
+            """SELECT values_json FROM records WHERE company_id = ? AND status = 'confirmed' AND shift_date >= ?""",
+            (cfg.id, created.isoformat()))
+        return sum(v["output_t"] for v in (json.loads(r["values_json"]) for r in rows) if v["product"] == product)
+
+    def hundreds(x: float) -> float:
+        return float(round(x / 100) * 100)
+
+    def due(days: int) -> str:
+        return (date.today() + timedelta(days=days)).isoformat()
+
+    m500, m400 = produced("m500"), produced("m400")
+    first = hundreds(m500 * 0.45 - 50)  # earliest due -> filled first -> done
+    orders = [
+        ("შპს „ალფა მშენებელი“", "m500", first, due(-4)),
+        ("შპს „ბეტა ბეტონი“", "m500", hundreds((m500 - first) / 0.92), due(3)),  # almost done
+        ("შპს „გამა გზები“", "m400", hundreds(m400 / 0.7), due(-2)),  # late
+        ("შპს „დელტა დეველოპმენტი“", "m500", 6000.0, due(12)),  # open
+        ("შპს „ეფსილონ ხიდები“", "m400", 2500.0, due(9)),  # open
+    ]
+    for customer, product, qty, due_date in orders:
+        conn.execute(
+            "INSERT INTO orders (company_id, customer, product, qty, due_date, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (cfg.id, customer, product, qty, due_date, created_at))
+    return len(orders)
+
+
 def main() -> None:
     if DATABASE_PATH.exists():
         DATABASE_PATH.unlink()
@@ -86,7 +133,7 @@ def main() -> None:
         cement = load_config("cement-demo")
         db.save_company(conn, cement)
         n = seed_cement_history(conn, cement)
-        print(f"cement-demo: {n} records")
+        print(f"cement-demo: {n} records, {seed_orders(conn, cement)} orders")
         if "--all" in sys.argv:
             db.save_company(conn, load_config("cable-demo"))
             print("cable-demo: config only")

@@ -6,13 +6,14 @@ import json
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, HTTPException, Query, Response, UploadFile
 from pydantic import ValidationError
 
-from . import db, engine
+from . import db, engine, export, importing
 from .analytics import ANALYTICS, daily_summary
-from .schemas import (Alert, AskIn, AskOut, CompanyConfig, CompanySummary, OnboardingIn, OnboardingOut,
-                      PurchaseRequest, Record, RecordIn, RecordResult, StockItem)
+from .schemas import (Alert, AskIn, AskOut, CheckIn, CheckOut, CompanyConfig, CompanySummary, ImportResult,
+                      OnboardingIn, OnboardingOut, Order, OrderIn, PurchaseRequest, Reading, ReadingIn,
+                      ReadingResult, Record, RecordIn, RecordResult, StockItem)
 
 router = APIRouter(prefix="/api")
 
@@ -56,7 +57,10 @@ def put_config(cid: str, cfg: CompanyConfig):
 def record_schema(cid: str) -> dict:
     """JSON Schema of one shift record for this company. The bot feeds it to the AI parser."""
     with db.session() as conn:
-        cfg = _config(conn, cid)
+        return build_record_schema(_config(conn, cid))
+
+
+def build_record_schema(cfg: CompanyConfig) -> dict:
     props: dict[str, Any] = {}
     for f in cfg.report_fields:
         p: dict[str, Any] = {"description": " · ".join(x for x in (f.label, f.unit, f.hint) if x)}
@@ -107,6 +111,13 @@ def create_record(cid: str, body: RecordIn):
         rid = _store_record(conn, cfg, body)
         alerts, prs = engine.process_record(conn, cfg, rid) if body.status == "confirmed" else ([], [])
         return _result(conn, rid, alerts, prs)
+
+
+@router.post("/companies/{cid}/records/check", response_model=CheckOut)
+def check_record(cid: str, body: CheckIn):
+    """Read-only: flags numbers far from the last 30 confirmed records of the same line. Stores nothing."""
+    with db.session() as conn:
+        return CheckOut(warnings=engine.sanity_check(conn, _config(conn, cid), body.values))
 
 
 @router.post("/companies/{cid}/records/{rid}/confirm", response_model=RecordResult)
@@ -162,19 +173,122 @@ def purchase_requests(cid: str, status: str | None = None):
 
 @router.post("/companies/{cid}/purchase-requests/{pid}/{decision}", response_model=PurchaseRequest)
 def decide_purchase_request(cid: str, pid: int, decision: str):
-    if decision not in ("approve", "reject"):
+    """approve | reject a pending request; receive an approved one (adds a stock movement)."""
+    if decision not in ("approve", "reject", "receive"):
         raise HTTPException(404)
     with db.session() as conn:
         cfg = _config(conn, cid)
         row = conn.execute("SELECT * FROM purchase_requests WHERE id = ? AND company_id = ?", (pid, cid)).fetchone()
         if row is None:
             raise HTTPException(404, "purchase request not found")
-        if row["status"] != "pending":
-            raise HTTPException(409, f"already {row['status']}")
-        status = "approved" if decision == "approve" else "rejected"
-        conn.execute("UPDATE purchase_requests SET status = ?, decided_at = ? WHERE id = ?", (status, db.now(), pid))
-        # TODO(CC1): when goods arrive, add a stock movement (reason='purchase'); for the demo approval is enough
+        if decision == "receive":
+            if row["status"] != "approved":
+                raise HTTPException(409, f"only approved requests can be received (status: {row['status']})")
+            now = db.now()
+            conn.execute("UPDATE purchase_requests SET status = 'received', received_at = ? WHERE id = ?", (now, pid))
+            conn.execute(
+                """INSERT INTO stock_movements (company_id, material_id, delta, reason, record_id, created_at)
+                   VALUES (?, ?, ?, 'purchase', NULL, ?)""", (cid, row["material_id"], row["qty"], now))
+        else:
+            if row["status"] != "pending":
+                raise HTTPException(409, f"already {row['status']}")
+            status = "approved" if decision == "approve" else "rejected"
+            conn.execute("UPDATE purchase_requests SET status = ?, decided_at = ? WHERE id = ?",
+                         (status, db.now(), pid))
         return db.to_purchase_request(conn.execute("SELECT * FROM purchase_requests WHERE id = ?", (pid,)).fetchone(), cfg)
+
+
+# ---------------------------------------------------------------- meter readings
+
+@router.post("/companies/{cid}/readings", response_model=ReadingResult)
+def create_reading(cid: str, body: ReadingIn):
+    """Store a meter reading. If a confirmed record for that shift exists and differs > 3 %, alert now;
+    otherwise the check runs when the record is confirmed."""
+    with db.session() as conn:
+        cfg = _config(conn, cid)
+        line, shift = engine.match_ref(cfg, "lines", body.line), engine.match_ref(cfg, "shifts", body.shift)
+        f = cfg.field(body.field)
+        errors = [e for e in (
+            None if line else {"key": "line", "error": "unknown lines item"},
+            None if shift else {"key": "shift", "error": "unknown shifts item"},
+            None if f and f.type == "number" else {"key": "field", "error": "not a number report field"},
+        ) if e]
+        if errors:
+            raise HTTPException(422, {"field_errors": errors})
+        shift_date = body.shift_date or date.today().isoformat()
+        cur = conn.execute(
+            """INSERT INTO readings (company_id, shift_date, line, shift, field, value, source, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (cid, shift_date, line, shift, body.field, body.value, body.source, db.now()))
+        reading = db.to_reading(conn.execute("SELECT * FROM readings WHERE id = ?", (cur.lastrowid,)).fetchone())
+        line_key, shift_key = cfg.key_for_ref("lines"), cfg.key_for_ref("shifts")
+        alerts = []
+        rows = conn.execute(
+            "SELECT * FROM records WHERE company_id = ? AND status = 'confirmed' AND shift_date = ? ORDER BY id",
+            (cid, shift_date)).fetchall()
+        for r in rows:
+            values = json.loads(r["values_json"])
+            if values.get(line_key) != line or values.get(shift_key) != shift or values.get(body.field) is None:
+                continue
+            a = engine.mismatch_alert(cfg, line, body.field, body.value, float(values[body.field]))
+            if a:
+                alerts.append(engine.insert_alert(conn, cid, r["id"], a, db.now()))
+        return ReadingResult(reading=reading, alerts=alerts)
+
+
+@router.get("/companies/{cid}/readings", response_model=list[Reading])
+def list_readings(cid: str, day: str | None = None, limit: int = 100):
+    """Readings of one shift_date, or the newest ones when day is omitted."""
+    with db.session() as conn:
+        _config(conn, cid)
+        sql, args = "SELECT * FROM readings WHERE company_id = ?", [cid]
+        if day:
+            sql, args = sql + " AND shift_date = ?", args + [day]
+        rows = conn.execute(sql + " ORDER BY id DESC LIMIT ?", args + [limit])
+        return [db.to_reading(r) for r in rows]
+
+
+# ---------------------------------------------------------------- orders
+
+@router.get("/companies/{cid}/orders", response_model=list[Order])
+def list_orders(cid: str):
+    with db.session() as conn:
+        return ANALYTICS["orders_status"](conn, _config(conn, cid))
+
+
+@router.post("/companies/{cid}/orders", response_model=Order)
+def create_order(cid: str, body: OrderIn):
+    with db.session() as conn:
+        cfg = _config(conn, cid)
+        product = engine.match_ref(cfg, "products", body.product)
+        if product is None:
+            raise HTTPException(422, {"field_errors": [{"key": "product", "error": "unknown products item"}]})
+        cur = conn.execute(
+            "INSERT INTO orders (company_id, customer, product, qty, due_date, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (cid, body.customer.strip(), product, body.qty, body.due_date.isoformat(), db.now()))
+        return next(o for o in ANALYTICS["orders_status"](conn, cfg) if o["id"] == cur.lastrowid)
+
+
+# ---------------------------------------------------------------- export for accounting (FINA, ORIS, 1C)
+
+def _csv_response(text: str, filename: str) -> Response:
+    return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@router.get("/companies/{cid}/export/records.csv")
+def export_records(cid: str, date_from: str | None = Query(None, alias="from"),
+                   date_to: str | None = Query(None, alias="to")):
+    with db.session() as conn:
+        text = export.records_csv(conn, _config(conn, cid), date_from, date_to)
+    return _csv_response(text, f"{cid}-records.csv")
+
+
+@router.get("/companies/{cid}/export/stock.csv")
+def export_stock(cid: str):
+    with db.session() as conn:
+        text = export.stock_csv(conn, _config(conn, cid))
+    return _csv_response(text, f"{cid}-stock.csv")
 
 
 # ---------------------------------------------------------------- analytics & reports
@@ -225,8 +339,18 @@ def onboarding_draft(body: OnboardingIn):
                              errors=[f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in e.errors()])
 
 
-@router.post("/companies/{cid}/import")
-async def import_file(cid: str, file: UploadFile) -> dict:
-    # TODO(CC1 + CC2): read xlsx/csv (openpyxl), ask ai.importer to map columns -> report_fields,
-    # create records with source='import' and process them with apply_stock=False.
-    raise HTTPException(501, "import not implemented yet")
+@router.post("/companies/{cid}/import", response_model=ImportResult)
+async def import_file(cid: str, file: UploadFile):
+    """xlsx or csv. Columns are mapped by ai.importer.map_columns, or by exact key/label match if AI fails.
+    Records are stored with source 'import' and do not change stock."""
+    data = await file.read()
+    try:
+        headers, rows = importing.read_table(file.filename or "", data)
+    except importing.ImportFileError as e:
+        raise HTTPException(400, str(e))
+    with db.session() as conn:
+        cfg = _config(conn, cid)
+        mapping, source = importing.map_columns(cfg, headers, rows, build_record_schema(cfg))
+        if not mapping:
+            raise HTTPException(422, "სვეტები ვერ დავუკავშირე ანგარიშის ველებს")
+        return importing.import_rows(conn, cfg, file.filename or "import", headers, rows, mapping, source)
