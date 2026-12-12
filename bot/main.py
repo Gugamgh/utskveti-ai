@@ -210,7 +210,7 @@ async def lifespan(_: FastAPI):
     task.cancel()
 
 
-app = FastAPI(title="U-TSKVETA WhatsApp bot", lifespan=lifespan)
+app = FastAPI(title="Uwyveti AI WhatsApp bot", lifespan=lifespan)
 
 
 @app.get("/webhook")
