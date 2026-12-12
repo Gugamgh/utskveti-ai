@@ -1,4 +1,4 @@
-# ai/ + bot/ — CC2
+# ai/ + bot/ — Guga Claude
 
 - `ai/` — pure Gemini functions (no DB, no HTTP). Everything goes through `ai/gemini.py`.
 - `bot/` — WhatsApp bot on the Meta Cloud API: a FastAPI webhook (`bot/main.py`) + API client (`bot/whatsapp.py`).
@@ -31,6 +31,6 @@ Daily report at `DAILY_REPORT_TIME`. Webhook answers 200 at once and works in a 
 1. Hour 1 with a real token: run the full flow from a phone; tune `parser.SYSTEM` on real operator wording.
 2. Edit flow: after ✏️ the next message is parsed with `existing=` values — verify it overrides correctly.
 3. Photo of a paper shift log: `type == "image"` → `wa.download_media` → `ai.gemini.image_part`.
-4. `ai/importer.py`: map Excel column headers → report field keys (for CC1's import endpoint).
+4. `ai/importer.py`: map Excel column headers → report field keys (for Gio Claude's import endpoint).
 5. Onboarding: if drafts fail validation, pass `CompanyConfig.model_json_schema()` as the response schema.
 6. Q&A: test the 3 demo questions; keep answers short and number-backed.

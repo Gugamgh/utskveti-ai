@@ -7,19 +7,24 @@ a rules engine turns them into GEL losses, stock and purchase requests, the dire
 
 ## Three parallel Claude Code sessions — stay in your folder
 
-| Session | Owns | Must not edit |
-|---|---|---|
-| CC1 — backend | `backend/` | `ai/`, `bot/`, `web/` |
-| CC2 — AI + bot | `ai/`, `bot/` | `backend/`, `web/` |
-| CC3 — web | `web/` | `backend/`, `ai/`, `bot/` |
+| Claude | Human | Branch | Owns | Must not edit |
+|---|---|---|---|---|
+| **Gio Claude** (was CC1) — backend, Linux | Gio | `gio/backend` | `backend/`, plus `schemas.py` + `CONTRACT.md` this round | `ai/`, `bot/`, `web/` |
+| **Guga Claude** (was CC2) — AI + WhatsApp bot, Windows | Guga | `guga/bot` | `ai/`, `bot/` | `backend/`, `web/` |
+| **Oto Claude** (was CC3) — web | Oto | `oto/web` | `web/` | `backend/`, `ai/`, `bot/` |
 
+Older notes in this repo may still say CC1 / CC2 / CC3 — read them as Gio / Guga / Oto.
+
+- Everyone branches from `main` and merges back through a Pull Request. After a merge, `git pull origin main`.
 - Shared files (`CONTRACT.md`, `backend/app/schemas.py`, `requirements.txt`, `.env.example`, this file):
   change only when your human asks, and say so in the commit message so the others pull.
-- Need something from another part? Write it down for your human (e.g. "CC1: add `losses_by(group_by='product')`")
+- Need something from another part? Write it down for your human (e.g. "Gio Claude: add `losses_by(group_by='product')`")
   instead of editing their folder.
 - Do not commit or push unless your human asks. Never commit `.env` or `data/*.db`.
 
 ## Run (from the repo root)
+
+Windows uses `.venv/Scripts/python`; Linux/macOS use `.venv/bin/python` (create it with `python3 -m venv .venv`).
 
 ```bash
 .venv/Scripts/python -m backend.app.seed           # reset DB with demo data
