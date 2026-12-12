@@ -1,0 +1,11 @@
+# backend
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.8
+python-multipart>=0.0.9
+openpyxl>=3.1
+python-dotenv>=1.0
+
+# ai + bot (WhatsApp webhook runs on fastapi + httpx)
+google-genai>=1.0
+httpx>=0.27

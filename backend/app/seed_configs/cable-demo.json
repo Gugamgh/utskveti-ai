@@ -1,0 +1,45 @@
+{
+  "id": "cable-demo",
+  "name": "დემო კაბელის ქარხანა",
+  "industry": "კაბელი",
+  "currency": "GEL",
+  "lines": [
+    {"id": "drawing_1", "name": "ადიდვის დანადგარი", "aliases": ["ადიდვა", "მავთულის ადიდვა"]},
+    {"id": "stranding_1", "name": "შეგრეხვის დანადგარი", "aliases": ["შეგრეხვა", "ბრეხვა"]},
+    {"id": "extruder_1", "name": "ექსტრუდერი 1", "aliases": ["იზოლაცია", "ექსტრუდერი"]},
+    {"id": "extruder_2", "name": "ექსტრუდერი 2", "aliases": ["გარსაცმი", "მეორე ექსტრუდერი"]}
+  ],
+  "products": [
+    {"id": "vvg_3x2_5", "name": "ВВГ 3x2.5", "unit": "m", "aliases": ["სამძარღვიანი 2.5", "3x2.5"]},
+    {"id": "vvg_3x4", "name": "ВВГ 3x4", "unit": "m", "aliases": ["სამძარღვიანი 4", "3x4"]}
+  ],
+  "shifts": [
+    {"id": "day", "name": "დღის ცვლა", "start": "08:00", "end": "20:00", "aliases": ["დღე"]},
+    {"id": "night", "name": "ღამის ცვლა", "start": "20:00", "end": "08:00", "aliases": ["ღამე"]}
+  ],
+  "materials": [
+    {"id": "copper", "name": "სპილენძის მავთული", "unit": "kg", "price_gel": 32, "stock_min": 2000, "reorder_qty": 8000},
+    {"id": "pvc", "name": "PVC გრანულა", "unit": "kg", "price_gel": 4.5, "stock_min": 1500, "reorder_qty": 5000}
+  ],
+  "downtime_reasons": ["გადაწყობა", "მავთულის გაწყვეტა", "ექსტრუდერის გახურება", "მასალის ლოდინი", "სხვა"],
+  "report_fields": [
+    {"key": "line", "label": "დანადგარი", "type": "ref", "ref": "lines"},
+    {"key": "shift", "label": "ცვლა", "type": "ref", "ref": "shifts"},
+    {"key": "product", "label": "კაბელი", "type": "ref", "ref": "products"},
+    {"key": "output_m", "label": "გამოშვება", "type": "number", "unit": "m", "role": "output"},
+    {"key": "scrap_m", "label": "წუნი", "type": "number", "unit": "m", "required": false},
+    {"key": "copper_kg", "label": "სპილენძი", "type": "number", "unit": "kg", "consumes": "copper", "required": false},
+    {"key": "pvc_kg", "label": "PVC", "type": "number", "unit": "kg", "consumes": "pvc", "required": false},
+    {"key": "downtime_h", "label": "გაჩერება", "type": "number", "unit": "სთ", "required": false, "role": "downtime_hours"},
+    {"key": "downtime_reason", "label": "გაჩერების მიზეზი", "type": "enum", "required": false, "role": "downtime_reason",
+     "options": ["გადაწყობა", "მავთულის გაწყვეტა", "ექსტრუდერის გახურება", "მასალის ლოდინი", "სხვა"]}
+  ],
+  "metrics": [
+    {"id": "scrap_pct", "label": "წუნის %", "unit": "%", "formula": "scrap_m / (output_m + scrap_m) * 100"},
+    {"id": "downtime", "label": "გაჩერება", "unit": "სთ", "formula": "downtime_h"}
+  ],
+  "norms": [
+    {"metric": "scrap_pct", "max": 1.5, "cost_per_unit_gel": 0.09, "multiplier_field": "output_m"},
+    {"metric": "downtime", "max": 1.0, "cost_per_unit_gel": 400, "critical_ratio": 1.0}
+  ]
+}
