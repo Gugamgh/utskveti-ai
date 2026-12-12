@@ -42,6 +42,14 @@ OPERATORS = {_phone(p) for p in os.getenv("OPERATOR_PHONES", "").split(",") if p
 def allowed(phone: str) -> bool:
     return not OPERATORS or phone in OPERATORS or phone == DIRECTOR
 
+
+def is_question(text: str) -> bool:
+    """Director-only phone: everything is a question. If the director is also an operator
+    (one phone for the demo), only "…?" or „კითხვა …“ is a question; the rest is a shift report."""
+    if DIRECTOR not in OPERATORS:
+        return True
+    return text.rstrip().endswith("?") or text.lower().startswith(("კითხვა", "kitxva"))
+
 RECORD_BUTTONS = [("rec:ok", "✅ დადასტურება"), ("rec:edit", "✏️ შესწორება"), ("rec:cancel", "✖ გაუქმება")]
 
 # in-memory state is enough for the demo: phone -> {"values": {...}, "raw": [...]}
@@ -157,7 +165,7 @@ async def handle_text(phone: str, text: str, name: str) -> None:
     elif word in texts.CANCEL_WORDS:
         drafts.pop(phone, None)
         await wa.send_text(phone, texts.CANCELLED)
-    elif phone == DIRECTOR and phone not in drafts:
+    elif phone == DIRECTOR and phone not in drafts and is_question(text):
         await answer_question(phone, text)
     else:
         await parse_into_draft(phone, text, None)
@@ -223,7 +231,11 @@ async def receive(request: Request, background: BackgroundTasks) -> dict:
     for entry in body.get("entry", []):
         for change in entry.get("changes", []):
             value = change.get("value", {})
-            names = {c["wa_id"]: c.get("profile", {}).get("name", c["wa_id"]) for c in value.get("contacts", [])}
+            log.info("webhook event: field=%s messages=%s statuses=%s errors=%s", change.get("field"),
+                     [(m.get("from"), m.get("type")) for m in value.get("messages", [])],
+                     [(s.get("recipient_id"), s.get("status")) for s in value.get("statuses", [])],
+                     [s.get("errors") for s in value.get("statuses", []) if s.get("errors")])
+            names ={c["wa_id"]: c.get("profile", {}).get("name", c["wa_id"]) for c in value.get("contacts", [])}
             for msg in value.get("messages", []):  # status updates (sent/read) have no "messages"
                 if msg["id"] in _seen:
                     continue
