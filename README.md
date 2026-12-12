@@ -1,0 +1,2 @@
+# utskveti-ai
+Kutaisi magaria
