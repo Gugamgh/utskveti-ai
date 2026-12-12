@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, date, num } from '../api.js'
 import AlertList from '../components/AlertList.jsx'
+import DateInput from '../components/DateInput.jsx'
 
 // Manual shift report, generated from config.report_fields — works for any company.
 // Flow: edit → (check warnings → "სწორია?") → save → show alerts + purchase requests.
@@ -143,6 +144,8 @@ export default function NewRecord({ cid }) {
     e.preventDefault()
     const values = collect()
     if (!values) return
+    if (!meta.shift_date) return setSaveError('მიუთითეთ სწორი თარიღი (დდ.თთ.წწწწ).')
+    setSaveError(null)
     if (warnings?.length) return save(values) // user confirmed "სწორია"
     setBusy(true)
     let found = []
@@ -185,13 +188,12 @@ export default function NewRecord({ cid }) {
       <section className="grid gap-4 rounded border border-concrete-300 bg-white p-4 sm:grid-cols-2">
         <div>
           <label htmlFor="f-shift-date" className="mb-1 block text-sm font-medium">თარიღი</label>
-          <input
+          <DateInput
             id="f-shift-date"
-            type="date"
             className="w-full rounded border border-concrete-300 bg-white px-2 py-2 text-base"
             value={meta.shift_date}
             max={today()}
-            onChange={(e) => setMeta((m) => ({ ...m, shift_date: e.target.value }))}
+            onChange={(v) => setMeta((m) => ({ ...m, shift_date: v }))}
           />
         </div>
         <div>

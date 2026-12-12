@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, date, num } from '../api.js'
 import usePoll from '../usePoll.js'
+import DateInput from '../components/DateInput.jsx'
 
 // Customer orders with live progress (produced_qty is computed by the backend from confirmed output).
 
@@ -145,7 +146,7 @@ function OrderForm({ cid, products, onDone }) {
       </div>
       <div>
         <label htmlFor="o-due" className="mb-1 block text-sm font-medium">ვადა</label>
-        <input id="o-due" type="date" className={input} value={f.due_date} onChange={set('due_date')} />
+        <DateInput id="o-due" className={input} value={f.due_date} onChange={(v) => setF((s) => ({ ...s, due_date: v }))} />
       </div>
       {err && <p className="rounded bg-red-100 p-3 text-sm text-red-800 sm:col-span-2">{err}</p>}
       <div className="flex flex-wrap gap-3 sm:col-span-2">

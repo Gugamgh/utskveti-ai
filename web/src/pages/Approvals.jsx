@@ -1,4 +1,4 @@
-import { api, num } from '../api.js'
+import { api, dateTime, num } from '../api.js'
 import usePoll from '../usePoll.js'
 
 const STATUS = { pending: 'მოლოდინში', approved: 'დამტკიცებული', rejected: 'უარყოფილი' }
@@ -17,7 +17,7 @@ export default function Approvals({ cid }) {
         <li key={p.id} className="flex flex-wrap items-center gap-4 rounded border border-concrete-300 bg-white p-4">
           <div className="min-w-0 flex-1">
             <div className="font-bold">#{p.id} · {p.material_name}</div>
-            <div className="num text-sm text-concrete-500">{num(p.qty, 0)} {p.unit} · {p.created_at.replace('T', ' ')}</div>
+            <div className="num text-sm text-concrete-500">{num(p.qty, 0)} {p.unit} · {dateTime(p.created_at)}</div>
           </div>
           {p.status === 'pending' ? (
             <div className="flex gap-2">

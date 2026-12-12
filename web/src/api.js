@@ -55,3 +55,6 @@ export const gel = (x) => `${num(x, 0)} ₾`
 
 // "2026-12-12" or "2026-12-12T17:30:01" -> "12.12.2026"
 export const date = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '—')
+
+// "2026-12-12T17:30:01" -> "12.12.2026 17:30"
+export const dateTime = (iso) => (iso ? `${date(iso)}${iso.length > 10 ? ` ${iso.slice(11, 16)}` : ''}` : '—')
