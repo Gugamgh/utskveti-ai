@@ -1,13 +1,18 @@
+import { motion, useReducedMotion } from 'motion/react'
 import { useRef, useState } from 'react'
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, ComposedChart, CartesianGrid, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, date, gel, num } from '../api.js'
 import AlertList from '../components/AlertList.jsx'
+import CountUp from '../components/CountUp.jsx'
+import Icon from '../components/Icon.jsx'
+import Mascot from '../components/Mascot.jsx'
+import { Bars, Button, Loading, Panel, Switch } from '../components/ui.jsx'
 import usePoll from '../usePoll.js'
 
 const DAYS = 14
 
 async function load(cid) {
-  const [config, report, alerts, stock, prs, orders, downtime] = await Promise.all([
+  const [config, report, alerts, stock, prs, orders, downtime, losses] = await Promise.all([
     api.config(cid),
     api.dailyReport(cid),
     api.alerts(cid, 8),
@@ -15,8 +20,9 @@ async function load(cid) {
     api.purchaseRequests(cid),
     api.orders(cid).catch(() => null), // older backend without orders → tile hidden
     api.analytics(cid, 'downtime_reasons', { days: DAYS }),
+    api.analytics(cid, 'losses_by', { group_by: 'line', days: DAYS }),
   ])
-  return { config, report, alerts, stock, prs, orders, downtime }
+  return { config, report, alerts, stock, prs, orders, downtime, losses }
 }
 
 const LOSS_GROUPS = [
@@ -26,63 +32,124 @@ const LOSS_GROUPS = [
   { id: 'metric', label: 'მაჩვენებელი' },
 ]
 
-function Tile({ label, value, tone, onClick }) {
-  const body = (
-    <>
-      <div className="text-xs uppercase tracking-wide text-concrete-500">{label}</div>
-      <div className={`num mt-1 text-2xl font-bold ${tone === 'bad' ? 'text-signal' : ''}`}>{value}</div>
-    </>
-  )
-  const cls = 'rounded border border-concrete-300 bg-white p-4 text-left'
-  return onClick
-    ? <button onClick={onClick} className={`${cls} hover:border-concrete-500`}>{body}</button>
-    : <div className={cls}>{body}</div>
-}
+/* ---------- hero: the finding of the day, set large ---------- */
 
-// Small segmented control; wraps on narrow screens.
-function Switch({ options, value, onChange, label }) {
+function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
+  const reduce = useReducedMotion()
+  const loss = report.impact_gel_total
+  const empty = report.records === 0
+  const week = losses.reduce((s, r) => s + r.impact_gel, 0)
+  const worst = [...losses].sort((a, b) => b.impact_gel - a.impact_gel)[0]
+  const critical = alerts.some((a) => a.severity === 'critical' && a.created_at?.slice(0, 10) === report.date)
+  const mood = empty ? 'sleep' : critical ? 'critical' : loss > 0 ? 'alert' : 'calm'
+  const output = report.output.map((o) => `${num(o.qty, 0)} ${o.unit}`).join(' · ')
+
+  const headline = empty
+    ? 'დღეს ჯერ ჩანაწერი არ შემოსულა'
+    : loss > 0
+      ? 'დღეს ნორმიდან გადახრამ დაგვიჯდა'
+      : 'დღეს ყველა მაჩვენებელი ნორმაშია'
+
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          onClick={() => onChange(o.id)}
-          aria-pressed={value === o.id}
-          className={`rounded px-2.5 py-1 text-sm ${value === o.id ? 'bg-concrete-900 text-white' : 'bg-concrete-100 hover:bg-concrete-300'}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <section className="relative overflow-hidden rounded-[28px] bg-concrete-900 text-white">
+      {/* warm furnace glow + a slow conveyor of hazard stripes along the bottom */}
+      <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-[radial-gradient(closest-side,rgb(255_106_43/0.38),transparent)]" />
+      <div className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgb(29_92_99/0.5),transparent)]" />
+      <div className="absolute inset-x-0 bottom-0 h-2 overflow-hidden opacity-80">
+        <motion.div
+          className="h-full w-[200%] bg-[repeating-linear-gradient(135deg,#f2b705_0_14px,#1a1411_14px_28px)]"
+          animate={reduce ? undefined : { x: ['0%', '-50%'] }}
+          transition={{ duration: 40, repeat: Infinity, ease: 'linear' }}
+        />
+      </div>
+
+      <div className="relative grid gap-6 p-5 pb-8 sm:p-8 sm:pb-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-sm text-concrete-300">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-[#2fb39a]" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#2fb39a]" />
+            </span>
+            ცოცხალი · {date(report.date)} · {report.records} ჩანაწერი
+          </div>
+
+          <h2 className="display mt-4 text-[28px] text-concrete-100 sm:text-[36px]">{headline}</h2>
+
+          {!empty && (
+            <div className={`gauge mt-2 text-[72px] sm:text-[104px] ${loss > 0 ? 'text-flame' : 'text-[#7fd6c4]'}`}>
+              <CountUp value={loss} format={(v) => gel(Math.round(v))} />
+            </div>
+          )}
+
+          {empty ? (
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Button variant="flame" onClick={() => go?.('new-record')}><Icon name="plus" /> ჩანაწერის დამატება</Button>
+              <span className="text-sm text-concrete-300">ან მუშამ მისწეროს ბოტს WhatsApp-ში</span>
+            </div>
+          ) : (
+            <p className="mt-3 max-w-xl text-concrete-300">
+              {output && <>დღევანდელი გამოშვება: <b className="num text-white">{output}</b>. </>}
+              {report.downtime_hours > 0 && <>გაჩერება <b className="num text-white">{num(report.downtime_hours)} სთ</b>.</>}
+            </p>
+          )}
+
+          {worst && worst.impact_gel > 0 && (
+            <p className="mt-5 max-w-xl border-l-2 border-flame pl-3 text-sm text-concrete-300">
+              ბოლო {DAYS} დღეში დანაკარგი <b className="num text-white">{gel(week)}</b>, აქედან{' '}
+              <b className="text-white">{worst.label}</b> — <b className="num text-flame">{num((worst.impact_gel / (week || 1)) * 100, 0)}%</b>.
+            </p>
+          )}
+        </div>
+
+        <div className="hidden justify-self-center md:block">
+          <Mascot mood={mood} size={190} />
+        </div>
+      </div>
+
+      {/* action strip */}
+      <div className="relative grid grid-cols-1 border-t border-white/10 sm:grid-cols-3">
+        {[
+          { n: pending, label: 'შესყიდვა ელის დამტკიცებას', to: 'approvals' },
+          { n: lateOrders, label: 'შეკვეთა აგვიანებს', to: 'orders' },
+          { n: low, label: 'ნედლეული ზღვარს ქვემოთ', to: null },
+        ].map((a, i) => {
+          const Tag = a.to ? 'button' : 'div'
+          return (
+            <Tag
+              key={a.label}
+              onClick={a.to ? () => go?.(a.to) : undefined}
+              className={`group flex items-center gap-3 px-5 py-4 text-left sm:px-8 ${i ? 'border-t border-white/10 sm:border-l sm:border-t-0' : ''} ${a.to ? 'hover:bg-white/5' : ''}`}
+            >
+              <span className={`gauge text-4xl ${a.n ? 'text-flame' : 'text-concrete-500'}`}>{a.n}</span>
+              <span className={`min-w-0 flex-1 text-sm leading-snug ${a.n ? 'text-white' : 'text-concrete-500'}`}>{a.label}</span>
+              {a.to && <Icon name="arrowUp" size={18} className="rotate-45 text-concrete-500 transition group-hover:text-flame" />}
+            </Tag>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
-// Horizontal bars; works at 400 px with long Georgian labels.
-function Bars({ items, color = 'bg-signal', empty }) {
-  if (!items.length) return <p className="text-sm text-concrete-500">{empty}</p>
-  const max = Math.max(1e-9, ...items.map((i) => i.value))
-  return (
-    <ul className="grid gap-3">
-      {items.map((i) => (
-        <li key={i.key}>
-          <div className="flex justify-between gap-3 text-sm">
-            <span className="min-w-0 break-words">{i.label}</span>
-            <span className="num shrink-0 font-medium">{i.text}</span>
-          </div>
-          <div className="mt-1 h-2 rounded bg-concrete-100">
-            <div className={`h-2 rounded ${color}`} style={{ width: `${(i.value / max) * 100}%` }} />
-          </div>
-          {i.sub && <div className="num mt-0.5 text-xs text-concrete-500">{i.sub}</div>}
-        </li>
-      ))}
-    </ul>
-  )
-}
+/* ---------- trend ---------- */
 
-// Company-wide norm for a metric from /config (ignores line/product-specific norms).
 function configNorm(config, metric) {
   const n = config.norms.find((x) => x.metric === metric && !x.line && !x.product)
   return { max: n?.max ?? null, min: n?.min ?? null }
+}
+
+function ChartTip({ active, payload, label, m, normMax, normMin }) {
+  if (!active || !payload?.length) return null
+  const v = payload.find((p) => p.dataKey === 'value')?.value
+  if (v == null) return null
+  const over = (normMax != null && v > normMax) || (normMin != null && v < normMin)
+  return (
+    <div className="rounded-xl bg-concrete-900 px-3 py-2 text-sm text-white shadow-lg">
+      <div className="text-xs text-concrete-300">{date(label)}</div>
+      <div className="gauge text-2xl">{num(v, 2)}<span className="ml-1 text-sm font-normal text-concrete-300">{m?.unit}</span></div>
+      {over && <div className="text-xs text-flame">ნორმის მიღმა</div>}
+    </div>
+  )
 }
 
 function TrendCard({ cid, config }) {
@@ -95,50 +162,67 @@ function TrendCard({ cid, config }) {
   if (!metrics.length) return null
   const m = metrics.find((x) => x.id === metric)
   const fallback = configNorm(config, metric)
-  const current = trend?.metric === metric ? trend : null // hide the previous metric's data while loading
+  const current = trend?.metric === metric ? trend : null
   const normMax = current?.norm_max ?? fallback.max
   const normMin = current?.norm_min ?? fallback.min
-  const unit = m?.unit && !m.label.includes(m.unit) ? `, ${m.unit}` : '' // "წუნის %" already has its unit
+  const unit = m?.unit && !m.label.includes(m.unit) ? `, ${m.unit}` : ''
+  const isOver = (v) => (normMax != null && v > normMax) || (normMin != null && v < normMin)
+  const overDays = current?.points.filter((p) => isOver(p.value)).length ?? 0
+
+  const Dot = ({ cx, cy, payload }) => {
+    if (cx == null || cy == null) return null
+    const bad = isOver(payload.value)
+    return <circle cx={cx} cy={cy} r={bad ? 5 : 3.5} fill={bad ? '#ff6a2b' : '#1d5c63'} stroke="#f8f6f3" strokeWidth={2} />
+  }
 
   return (
-    <section className="min-w-0 rounded border border-concrete-300 bg-white p-4 lg:col-span-2">
-      <div className="mb-3 grid gap-2">
-        <h2 className="font-bold">{m?.label}{unit} · ბოლო {DAYS} დღე</h2>
-        <Switch label="მაჩვენებელი" options={metrics.map((x) => ({ id: x.id, label: x.label }))} value={metric} onChange={setMetric} />
+    <Panel
+      className="lg:col-span-2"
+      delay={0.05}
+      title={<>{m?.label}{unit}</>}
+      aside={current && current.points.length > 0 && (
+        <span className={`rounded-full px-3 py-1 text-sm ${overDays ? 'bg-[#ffe2d3] text-signal' : 'bg-teal-soft text-teal'}`}>
+          {overDays ? `${overDays} დღე ნორმის მიღმა` : 'ყველა დღე ნორმაშია'}
+        </span>
+      )}
+    >
+      <div className="-mt-1 mb-4">
+        <Switch scroll id="metric" label="მაჩვენებელი" options={metrics.map((x) => ({ id: x.id, label: x.label }))} value={metric} onChange={setMetric} />
       </div>
       {error && <p className="text-sm text-red-700">{error}</p>}
       {!current ? (
-        <div className="flex h-[260px] items-center justify-center text-sm text-concrete-500">იტვირთება…</div>
+        <div className="h-[260px] animate-pulse rounded-xl bg-concrete-100" />
       ) : current.points.length === 0 ? (
         <div className="flex h-[260px] items-center justify-center text-sm text-concrete-500">ამ პერიოდში მონაცემი არ არის.</div>
       ) : (
         <ResponsiveContainer width="100%" height={260}>
-          <LineChart data={current.points} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke="#e3e7e8" vertical={false} />
-            <XAxis dataKey="date" tickFormatter={(d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`} fontSize={12} minTickGap={8} />
-            <YAxis
-              domain={['auto', 'auto']}
-              tickFormatter={(v) => num(v, 2)}
-              fontSize={12}
-              width={52}
-            />
-            <Tooltip
-              labelFormatter={(d) => date(d)}
-              formatter={(v) => [`${num(v, 2)}${m?.unit ? ` ${m.unit}` : ''}`, m?.label]}
-            />
+          <ComposedChart data={current.points} margin={{ top: 18, right: 12, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#1d5c63" stopOpacity={0.22} />
+                <stop offset="1" stopColor="#1d5c63" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="#e0d9d1" vertical={false} />
+            <XAxis dataKey="date" tickFormatter={(d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`} fontSize={12} minTickGap={8} tickLine={false} axisLine={false} stroke="#6c6259" />
+            <YAxis domain={['auto', 'auto']} tickFormatter={(v) => num(v, 2)} fontSize={12} width={52} tickLine={false} axisLine={false} stroke="#6c6259" />
+            <Tooltip content={<ChartTip m={m} normMax={normMax} normMin={normMin} />} cursor={{ stroke: '#1a1411', strokeOpacity: 0.2 }} />
             {normMax != null && (
-              <ReferenceLine y={normMax} ifOverflow="extendDomain" stroke="#bf4c0a" strokeDasharray="4 4" label={{ value: `ნორმა ≤ ${num(normMax, 2)}`, fontSize: 12, fill: '#bf4c0a', position: 'insideTopRight' }} />
+              <ReferenceLine y={normMax} ifOverflow="extendDomain" stroke="#c4470d" strokeDasharray="5 5" label={{ value: `ნორმა ≤ ${num(normMax, 2)}`, fontSize: 12, fill: '#c4470d', position: 'insideTopRight' }} />
             )}
             {normMin != null && (
-              <ReferenceLine y={normMin} ifOverflow="extendDomain" stroke="#bf4c0a" strokeDasharray="4 4" label={{ value: `ნორმა ≥ ${num(normMin, 2)}`, fontSize: 12, fill: '#bf4c0a', position: 'insideBottomRight' }} />
+              <ReferenceLine y={normMin} ifOverflow="extendDomain" stroke="#c4470d" strokeDasharray="5 5" label={{ value: `ნორმა ≥ ${num(normMin, 2)}`, fontSize: 12, fill: '#c4470d', position: 'insideBottomRight' }} />
             )}
-            <Line type="monotone" dataKey="value" stroke="#2b5e6c" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
-          </LineChart>
+            <Area type="monotone" dataKey="value" stroke="none" fill="url(#trendFill)" isAnimationActive animationDuration={900} />
+            <Line type="monotone" dataKey="value" stroke="#1d5c63" strokeWidth={2} dot={<Dot />} activeDot={{ r: 6, fill: '#1a1411', stroke: '#f8f6f3', strokeWidth: 2 }} isAnimationActive animationDuration={900} />
+          </ComposedChart>
         </ResponsiveContainer>
       )}
-    </section>
+    </Panel>
   )
 }
+
+/* ---------- losses ---------- */
 
 function LossesCard({ cid }) {
   const [group, setGroup] = useState('line')
@@ -149,28 +233,63 @@ function LossesCard({ cid }) {
   const rows = data?.group === group ? data.rows : null
   const total = rows?.reduce((s, r) => s + r.impact_gel, 0) ?? 0
   return (
-    <section className="min-w-0 rounded border border-concrete-300 bg-white p-4">
-      <div className="mb-3 grid gap-2">
-        <h2 className="font-bold">დანაკარგი · {DAYS} დღე{rows ? ` · ${gel(total)}` : ''}</h2>
-        <Switch label="დაჯგუფება" options={LOSS_GROUPS} value={group} onChange={setGroup} />
+    <Panel title={`დანაკარგი · ${DAYS} დღე`} delay={0.1} aside={rows && <span className="gauge text-2xl text-signal">{gel(total)}</span>}>
+      <div className="-mt-1 mb-5">
+        <Switch id="loss" label="დაჯგუფება" options={LOSS_GROUPS} value={group} onChange={setGroup} />
       </div>
       {!rows ? (
-        <p className="text-sm text-concrete-500">იტვირთება…</p>
+        <div className="h-40 animate-pulse rounded-xl bg-concrete-100" />
       ) : (
         <Bars
+          key={group}
           empty="დანაკარგი არ დაფიქსირებულა."
           items={rows.map((l) => ({ key: l.key, label: l.label, value: l.impact_gel, text: gel(l.impact_gel), sub: `${l.count} გადახრა` }))}
         />
       )}
-    </section>
+    </Panel>
   )
 }
+
+/* ---------- stock as silos ---------- */
+
+function Silo({ s, i }) {
+  const reduce = useReducedMotion()
+  const cap = Math.max(s.qty, s.stock_min * 2.5, 1)
+  const fill = Math.min(1, s.qty / cap)
+  const minAt = Math.min(1, s.stock_min / cap)
+  const color = s.below_min ? '#ff6a2b' : '#1d5c63'
+  return (
+    <li className="flex min-w-0 flex-col items-center text-center">
+      <div className="relative h-36 w-20" aria-hidden="true">
+        <div className="absolute inset-x-1 top-0 h-4 rounded-t-[40px] bg-concrete-300" />
+        <div className="absolute inset-x-0 bottom-3 top-3 overflow-hidden rounded-b-lg rounded-t-xl bg-concrete-100 ring-1 ring-concrete-300">
+          <motion.div
+            className="absolute inset-x-0 bottom-0"
+            style={{ background: `linear-gradient(180deg, ${color}cc, ${color})` }}
+            initial={reduce ? false : { height: 0 }}
+            animate={{ height: `${fill * 100}%` }}
+            transition={{ duration: 1.2, delay: reduce ? 0 : 0.1 * i, ease: [0.22, 1, 0.36, 1] }}
+          />
+          <div className="absolute inset-y-0 left-1.5 w-1.5 rounded-full bg-white/35" />
+          <div className="absolute inset-x-0 border-t-2 border-dashed border-concrete-900/60" style={{ bottom: `${minAt * 100}%` }} />
+        </div>
+        <div className="absolute bottom-0 left-2 h-3 w-1.5 rounded-b bg-concrete-500" />
+        <div className="absolute bottom-0 right-2 h-3 w-1.5 rounded-b bg-concrete-500" />
+      </div>
+      <div className="mt-2 text-sm font-semibold text-concrete-900">{s.name}</div>
+      <div className={`gauge text-xl ${s.below_min ? 'text-signal' : 'text-concrete-900'}`}>{num(s.qty, 0)} {s.unit}</div>
+      <div className="num text-xs text-concrete-500">ზღვარი {num(s.stock_min, 0)}{s.below_min ? ' · ქვემოთაა' : ''}</div>
+    </li>
+  )
+}
+
+/* ---------- page ---------- */
 
 export default function Dashboard({ cid, go }) {
   const { data, error } = usePoll(() => load(cid), [cid])
   // Alerts seen on the first load are "old"; anything arriving later is highlighted (stage moment).
   const seen = useRef(null)
-  const fresh = useRef(new Map()) // alert id -> time it arrived
+  const fresh = useRef(new Map())
   const FRESH_MS = 60_000
   if (data) {
     const ids = data.alerts.map((a) => a.id)
@@ -183,74 +302,52 @@ export default function Dashboard({ cid, go }) {
     }
   }
 
-  if (error) return <p className="text-red-700">{error}</p>
-  if (!data) return <p className="text-concrete-500">იტვირთება…</p>
-  const { config, report, alerts, stock, prs, orders, downtime } = data
+  if (error) return <p className="rounded-xl bg-red-100 p-3 text-red-800">{error}</p>
+  if (!data) return <Loading />
+  const { config, report, alerts, stock, prs, orders, downtime, losses } = data
   const pending = prs.filter((p) => p.status === 'pending').length
   const low = stock.filter((s) => s.below_min).length
-  const output = report.output.map((o) => `${num(o.qty, 0)} ${o.unit}`).join(' · ') || '—'
   const lateOrders = orders?.filter((o) => o.status === 'late').length ?? 0
-  const activeOrders = orders?.filter((o) => o.status !== 'done').length ?? 0
   const downtimeTotal = downtime.reduce((s, d) => s + d.hours, 0)
   const isFresh = (a) => Date.now() - (fresh.current.get(a.id) ?? 0) < FRESH_MS
   const freshShown = alerts.filter(isFresh).length
 
   return (
-    <div className="grid gap-6">
-      <div className={`grid grid-cols-2 gap-3 ${orders ? 'md:grid-cols-3 lg:grid-cols-5' : 'md:grid-cols-4'}`}>
-        <Tile label="დღევანდელი გამოშვება" value={output} />
-        <Tile label="დღეს ნორმიდან გადახრა" value={gel(report.impact_gel_total)} tone={report.impact_gel_total > 0 ? 'bad' : null} />
-        <Tile label="დასამტკიცებელი შესყიდვა" value={pending} tone={pending ? 'bad' : null} onClick={go && pending ? () => go('approvals') : undefined} />
-        <Tile label="მარაგი ზღვარს ქვემოთ" value={low} tone={low ? 'bad' : null} />
-        {orders && (
-          <Tile
-            label="შეკვეთები"
-            value={lateOrders ? `${lateOrders} აგვიანებს` : `${activeOrders} აქტიური`}
-            tone={lateOrders ? 'bad' : null}
-            onClick={go ? () => go('orders') : undefined}
-          />
-        )}
-      </div>
+    <div className="grid gap-5 sm:gap-6">
+      <Hero report={report} losses={losses} alerts={alerts} pending={pending} lateOrders={lateOrders} low={low} go={go} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
         <TrendCard cid={cid} config={config} />
         <LossesCard cid={cid} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="min-w-0 rounded border border-concrete-300 bg-white p-4 lg:col-span-2">
-          <h2 className="mb-3 flex flex-wrap items-center gap-2 font-bold">
-            ბოლო გაფრთხილებები
-            {freshShown > 0 && (
-              <span className="rounded bg-signal px-2 py-0.5 text-xs font-medium text-white">{freshShown} ახალი</span>
-            )}
-          </h2>
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
+        <Panel
+          className="lg:col-span-2"
+          delay={0.15}
+          title="ბოლო გაფრთხილებები"
+          aside={freshShown > 0 && (
+            <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="rounded-full bg-flame px-3 py-1 text-sm font-semibold text-concrete-900">
+              {freshShown} ახალი
+            </motion.span>
+          )}
+        >
           <AlertList alerts={alerts} highlight={isFresh} />
-        </section>
-        <section className="min-w-0 rounded border border-concrete-300 bg-white p-4">
-          <h2 className="mb-3 font-bold">გაჩერების მიზეზები · {DAYS} დღე{downtime.length ? ` · ${num(downtimeTotal)} სთ` : ''}</h2>
+        </Panel>
+        <Panel title="გაჩერების მიზეზები" delay={0.2} aside={downtime.length > 0 && <span className="gauge text-2xl text-concrete-900">{num(downtimeTotal)} სთ</span>}>
           <Bars
-            color="bg-amber-500"
+            color="bg-hat"
             empty="გაჩერება არ დაფიქსირებულა."
-            items={downtime.map((d) => ({ key: d.reason, label: d.reason, value: d.hours, text: `${num(d.hours)} სთ`, sub: `${d.count}-ჯერ` }))}
+            items={downtime.map((d) => ({ key: d.reason, label: d.reason, value: d.hours, text: `${num(d.hours)} სთ`, sub: `${d.count}-ჯერ · ${DAYS} დღე` }))}
           />
-        </section>
+        </Panel>
       </div>
 
-      <section className="rounded border border-concrete-300 bg-white p-4">
-        <h2 className="mb-3 font-bold">მარაგი</h2>
-        <table className="w-full text-sm">
-          <tbody>
-            {stock.map((s) => (
-              <tr key={s.material_id} className="border-b border-concrete-100 last:border-0">
-                <td className="py-1.5 pr-2">{s.name}</td>
-                <td className={`num whitespace-nowrap py-1.5 text-right ${s.below_min ? 'font-bold text-signal' : ''}`}>{num(s.qty, 0)} {s.unit}</td>
-                <td className="num whitespace-nowrap py-1.5 pl-2 text-right text-concrete-500">ზღვარი {num(s.stock_min, 0)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <Panel title="საწყობი" delay={0.25} aside={<span className="text-sm text-concrete-500">წყვეტილი ხაზი — მინიმალური ნაშთი</span>}>
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-x-4 gap-y-6">
+          {stock.map((s, i) => <Silo key={s.material_id} s={s} i={i} />)}
+        </ul>
+      </Panel>
     </div>
   )
 }

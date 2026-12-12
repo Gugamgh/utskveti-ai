@@ -1,33 +1,124 @@
 @import "tailwindcss";
 
+/*
+  Design system — "საამქრო" (the workshop floor)
+  Ground: warm concrete. Ink: furnace dark. Accent: signal orange (alarms, money lost).
+  Support: factory-paint teal (calm, normal operation). Hard-hat yellow belongs to the mascot only.
+  Type: Noto Sans Georgian (variable weight + width: condensed for headings),
+        Barlow Condensed for big gauge-style numbers.
+*/
 @theme {
-  --font-sans: "Noto Sans Georgian", "Sylfaen", system-ui, sans-serif;
-  --color-concrete-50: #f4f5f5;
-  --color-concrete-100: #eceeee;
-  --color-concrete-300: #cbd2d4;
-  --color-concrete-500: #56636a;
-  --color-concrete-900: #172024;
-  --color-signal: #bf4c0a;
+  --font-sans: "Noto Sans Georgian Variable", "Noto Sans Georgian", "Sylfaen", system-ui, sans-serif;
+  --font-gauge: "Barlow Condensed", "Noto Sans Georgian Variable", system-ui, sans-serif;
+
+  /* concrete scale (existing class names keep working, now warm) */
+  --color-concrete-50: #f8f6f3;
+  --color-concrete-100: #ece7e1;
+  --color-concrete-200: #e0d9d1;
+  --color-concrete-300: #d2cac0;
+  --color-concrete-500: #6c6259;
+  --color-concrete-700: #3b332d;
+  --color-concrete-900: #1a1411;
+
+  --color-ground: #e6e0d8;
+  --color-signal: #c4470d; /* text-safe orange on light grounds */
+  --color-flame: #ff6a2b; /* fills, glows */
+  --color-teal: #1d5c63;
+  --color-teal-soft: #d5e6e4;
+  --color-hat: #f2b705;
+
+  --ease-out-back: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+html {
+  scroll-padding-top: 80px;
 }
 
 body {
-  @apply bg-concrete-100 text-concrete-900 antialiased;
+  @apply bg-ground text-concrete-900 antialiased;
+  font-size: 16px;
+  overflow-x: clip;
+  /* faint aggregate speckle: concrete, not paper */
+  background-image:
+    radial-gradient(circle at 20% 30%, rgb(26 20 17 / 0.035) 0.6px, transparent 1.2px),
+    radial-gradient(circle at 70% 80%, rgb(26 20 17 / 0.03) 0.8px, transparent 1.4px);
+  background-size: 7px 7px, 11px 11px;
+}
+
+* {
+  min-width: 0;
+}
+
+/* Headings: the condensed cut of the same Georgian face */
+.display {
+  font-stretch: 78%;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
 }
 
 .num {
   font-variant-numeric: tabular-nums;
 }
 
+/* Big gauge numbers */
+.gauge {
+  font-family: var(--font-gauge);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Surfaces */
+.panel {
+  @apply rounded-2xl bg-concrete-50;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(26 20 17 / 0.06), 0 8px 24px -12px rgb(26 20 17 / 0.18);
+}
+
+:where(main) :is(input:not([type=file]):not([type=checkbox]):not([type=radio]), select) {
+  min-height: 44px;
+}
+:where(main) :is(input:not(#question), select, textarea):focus {
+  outline: none;
+  border-color: var(--color-flame);
+  box-shadow: 0 0 0 3px rgb(255 106 43 / 0.2);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-flame);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
 /* A new alert arriving on the dashboard: flash, then a soft tint while it is still "new". */
 @keyframes alert-arrive {
-  0%, 30%, 60% { background-color: #fde68a; box-shadow: inset 4px 0 0 #bf4c0a; }
-  15%, 45% { background-color: #fff7ed; }
-  100% { background-color: #fff7ed; box-shadow: inset 4px 0 0 #bf4c0a; }
+  0%, 30%, 60% { background-color: #ffd9c2; box-shadow: inset 4px 0 0 var(--color-flame); }
+  15%, 45% { background-color: #fff3ea; }
+  100% { background-color: #fff3ea; box-shadow: inset 4px 0 0 var(--color-flame); }
 }
 .alert-new {
   animation: alert-arrive 2.4s ease-out both;
   padding-left: 0.5rem;
 }
+
+/* live dot */
+@keyframes live-ping {
+  0% { transform: scale(1); opacity: 0.6; }
+  80%, 100% { transform: scale(2.6); opacity: 0; }
+}
+.live-ping {
+  animation: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .alert-new { animation: none; background-color: #fff7ed; box-shadow: inset 4px 0 0 #bf4c0a; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .alert-new { animation: none; background-color: #fff3ea; box-shadow: inset 4px 0 0 var(--color-flame); }
 }
