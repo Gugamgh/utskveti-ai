@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:netlify": "node scripts/netlify-site.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
