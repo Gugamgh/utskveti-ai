@@ -4,15 +4,11 @@ import { useEffect, useState } from 'react'
 /*
   A phone that plays the core story on a loop: the operator writes the shift in plain Georgian,
   the bot understands it, asks what is missing, the operator confirms, the director gets the alert.
-  Text follows the snack-bar example in the project documentation (chapter 3): a breakdown mid-shift
-  („ავარია“ / „ჩაირთო“), then the end-of-shift report. Illustrative, not live data.
+  Text follows the snack-bar example in the project documentation (chapter 3): the end-of-shift report.
+  Illustrative, not live data.
 */
 
 const SCRIPT = [
-  { from: 'op', text: 'ავარია: ხაზი 2 გაჩერდა, შეფუთვის კვანძი გაიჭედა' },
-  { from: 'alert', text: '🔴 ავარია · ხაზი 2 გაჩერდა · ყოველი წუთი ≈ 18 ₾' },
-  { from: 'op', text: 'ჩაირთო' },
-  { from: 'bot', text: '✅ ჩაირთო · ხაზი 2 · გაჩერება 23 წთ · ზარალი 422 ₾' },
   { from: 'op', text: 'ხაზი 2, დღის ცვლა — 18 400 ცალი სნეკბარი, 38 კგ წუნი' },
   { from: 'bot', text: 'შვრია, ჩირი, შოკოლადი რამდენი დაიხარჯა?' },
   { from: 'op', text: 'შვრია 536, ჩირი 345, შოკოლადი 77' },
@@ -23,7 +19,6 @@ const SCRIPT = [
       ['ცვლა', 'დღის'],
       ['გამოშვება', '18 400 ცალი'],
       ['წუნი', '38 კგ'],
-      ['გაჩერება', '23 წთ (ავარიიდან)'],
     ],
     buttons: ['✅ დადასტურება', '✏️ შესწორება'],
   },
