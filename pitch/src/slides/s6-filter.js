@@ -1,4 +1,4 @@
-// 6 · Trust: a wrong number never reaches the books. Four gates; good records pass, a bad one is stopped at its gate.
+// Trust: a wrong number never reaches the books. Three gates; good records pass, a bad one is stopped at its gate.
 import * as THREE from 'three';
 import { C, box, floor, glow, label, mat } from '../kit.js';
 
@@ -6,7 +6,6 @@ const GATES = [
   { name: 'AI აზუსტებს', sub: 'გამოტოვებულ ველს იქვე კითხულობს', color: C.teal },
   { name: 'მასის ბალანსი ±3%', sub: 'ნედლეული = გამოშვება + წუნი', color: C.hat },
   { name: 'ისტორიული ანომალია', sub: '190 000 → ზედმეტი ნული', color: C.flame },
-  { name: 'მრიცხველი / PLC', sub: 'ობიექტური გადამოწმება', color: 0x8fb3ff },
 ];
 // which record is stopped where (gate index), and what it shows
 const RECORDS = [
@@ -23,7 +22,7 @@ export default function create({ gsap, reduce }) {
   group.add(box(34, 0.2, 2.4, mat(0x2b2420), 0, 0.1, 0));
 
   const gates = GATES.map((g, i) => {
-    const x = -9 + i * 6.5;
+    const x = -6.5 + i * 6.5; // three gates, centred
     const frame = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.16, 12, 48), glow(g.color, 0.8));
     frame.position.set(x, 2.6, 0);
     frame.rotation.y = Math.PI / 2;
@@ -75,18 +74,17 @@ export default function create({ gsap, reduce }) {
   }
 
   const html = `
-    <p class="lead">მუშამ შეიძლება შეცდომით ან განზრახ არასწორი ციფრი ჩაწეროს. ოთხი ფენა ამას <b>ბაზამდე</b> აჩერებს, არა თვის ბოლოს ინვენტარიზაციაზე.</p>
+    <p class="lead">მუშამ შეიძლება შეცდომით ან განზრახ არასწორი ციფრი ჩაწეროს. სამი ფენა ამას <b>ბაზამდე</b> აჩერებს, არა თვის ბოლოს ინვენტარიზაციაზე.</p>
     <ul class="list">
       <li><span class="n teal">1</span><span><b>AI დაზუსტება</b>: გამოტოვებულ ველს ბოტი იქვე, WhatsApp-ში კითხულობს</span></li>
       <li><span class="n" style="background:rgb(242 183 5/.15);color:#f2b705">2</span><span><b>±3% მასის ბალანსი</b>: შესული ნედლეული = გამოშვება + წუნი. 1 000 კგ შევიდა, 850 გამოვიდა → 150 კგ <b>იმავე წუთს</b> ჩანს</span></li>
       <li><span class="n">3</span><span><b>ისტორიული ანომალია</b>: ზედმეტი ნული (190 000 ნაცვლად 19 000) მაშინვე იბლოკება</span></li>
-      <li><span class="n" style="background:rgb(143 179 255/.15);color:#8fb3ff">4</span><span><b>მრიცხველი / PLC</b>: ანგარიში დენის მრიცხველს ედარება, სხვაობა 3%-ზე მეტია → გაფრთხილება</span></li>
     </ul>
     <div class="callout callout-teal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg><div>ბუღალტერთან მხოლოდ <b>შემოწმებული</b> ციფრი მიდის: ფილტრი ემსახურება როგორც ISO 22000 / HACCP მიკვლევადობას, ისე ქურდობის პრევენციას.</div></div>
   `;
 
   return {
-    group, kicker: 'ნდობა', icon: 'shield', short: '4-დონიანი ფილტრი',
+    group, kicker: 'ნდობა', icon: 'shield', short: '3-დონიანი ფილტრი',
     title: 'არასწორი ციფრი ბაზამდე ვერ აღწევს',
     view: { pos: [0, 11, 27], target: [0, 2.6, 0] },
     html,

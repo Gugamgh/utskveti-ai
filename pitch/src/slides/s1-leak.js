@@ -87,6 +87,20 @@ export default function create({ gsap, reduce }) {
       <li><span class="n">3</span><span><b>ნედლეული</b>: ჩამოწერილზე მეტი იხარჯება, სხვაობა არავის ახსოვს</span></li>
     </ul>
     <div class="quote">„ერთი პრობლემური ხაზი თვეში ~12 000 ₾-ს კარგავს. ჩვენ ამას ვაჩენთ იმავე წუთს, არა თვის ბოლოს.“</div>
+    <div class="kicker" style="margin-top:16px">ISET-ის კვლევა · 2025</div>
+    <p class="lead">რატომ ხდება ეს: ქართული მცირე და საშუალო საწარმოები ციფრულად ჯერ კიდევ ქაღალდზე მუშაობენ.</p>
+    <div class="stats three">
+      <div class="stat" style="--c:#f36d21"><div class="stat-l">SME ERP-ის გარეშე</div><div class="stat-v">93%</div><div class="stat-s">EU-ში 58%</div></div>
+      <div class="stat" style="--c:#f2b705"><div class="stat-l">დანადგარები ქსელის გარეშე</div><div class="stat-v">~62%</div><div class="stat-s">საშუალო საწარმოები</div></div>
+      <div class="stat" style="--c:#2bad8c"><div class="stat-l">AI წარმოებაში</div><div class="stat-v">2–8%</div><div class="stat-s">მცირე და საშუალო</div></div>
+    </div>
+    <ul class="list">
+      <li><span class="n">%</span><span>ERP აქვს მცირე საწარმოების <b>6%</b>-ს, საშუალოების <b>36,7%</b>-ს, მსხვილების <b>68%</b>-ს (EU SME: 42%)</span></li>
+      <li><span class="n">AI</span><span>AI იყენებს მცირეების <b>2%</b> (EU: 13%), საშუალოების <b>7,9%</b>, მსხვილების <b>20%</b></span></li>
+      <li><span class="n">$</span><span>ახალი უცხოური ხაზი საქართველოში <b>2-ჯერ ძვირი</b> ჯდება; მანქანა-დანადგარები იმპორტის მხოლოდ <b>1,7%</b>-ია, სავაჭრო სალდო <b>−$10 მლრდ</b></span></li>
+      <li><span class="n teal">✓</span><span>დასკვნა: ახალი €500 000-იანი ხაზის ნაცვლად, <b>არსებული დაზგების ჭკვიანი აღრიცხვა</b>, აპარატურის გარეშე</span></li>
+    </ul>
+    <div class="src">წყარო: ISET Policy Institute, „SME Digitalization in Georgia: 2024 Snapshot“ (2025; საქსტატი + Eurostat).</div>
   `;
 
   return {

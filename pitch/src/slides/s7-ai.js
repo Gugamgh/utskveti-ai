@@ -51,18 +51,48 @@ export default function create({ gsap, reduce }) {
   const wall = box(0.12, 8, 6, new THREE.MeshBasicMaterial({ color: C.hat, transparent: true, opacity: 0.12, depthWrite: false }), -1.6, 4, 0);
   group.add(wall);
 
+  // sectors the same engine runs: they appear around the gears when the presenter presses Space
+  const SECTORS = [['კვება', 3.4, 8.4], ['ცემენტი', 12.8, 9.0], ['კაბელი', 2.8, 4.4], ['ავეჯი', 13.2, 6.4], ['სამშენებლო მასალა', 12.6, 2.2]];
+  const sectorTags = SECTORS.map(([name, x, y]) => {
+    const l = label(name, 'tag hat', [x, y, 1]);
+    l.userData.own = true;
+    l.visible = false;
+    group.add(l);
+    return l;
+  });
+
   const state = { pulse: 0 };
+  let root = null;
+  let shown = false;
+  function reveal(on) {
+    shown = on;
+    root?.querySelector('[data-reveal]')?.classList.toggle('on', on);
+    sectorTags.forEach((l, i) => {
+      clearTimeout(l.userData.t);
+      if (!on) { l.visible = false; return; }
+      l.userData.t = setTimeout(() => { l.visible = true; l.element.classList.remove('pop'); void l.element.offsetWidth; l.element.classList.add('pop'); }, reduce ? 0 : 250 + i * 140);
+    });
+    if (on) gsap.fromTo(state, { pulse: 1 }, { pulse: 0, duration: reduce ? 0 : 2.4, ease: 'power2.out' });
+  }
   const html = `
     <div class="quote">„AI ლაპარაკობს, ციფრებს წესები ითვლის.“ <b>ნულოვანი ჰალუცინაცია</b>: არც ერთ ₾-ს, %-ს, მასის ბალანსს ან ნაშთს AI არ ითვლის.</div>
     <div class="kicker">AI-ს მხოლოდ 3 ენობრივი ამოცანა აქვს</div>
     <ul class="list">
       <li><span class="n teal">1</span><span>მუშის თავისუფალი ქართული / ლათინური / რუსული ტექსტი და <b>ხმოვანი</b> → სტრუქტურული მონაცემი</span></li>
       <li><span class="n teal">2</span><span>დირექტორის კითხვის <b>განზრახვის</b> ამოცნობა („სად ვკარგავთ ყველაზე მეტს?“)</span></li>
-      <li><span class="n teal">3</span><span>ახალი ქარხნის აღწერიდან <b>კონფიგურაციის</b> გენერაცია, 10 წუთში</span></li>
+      <li><span class="n teal">3</span><span>ახალი ქარხნის აღწერიდან <b>კონფიგურაციის</b> გენერაცია, 10 წუთში
+        <span class="reveal" data-reveal><b>არ ვართ მიბმული ერთ კონკრეტულ სფეროზე ან კომპანიაზე: სისტემა არ არის აწყობილი მხოლოდ ერთი კონკრეტული ქარხნისთვის ან ერთი ტიპის ხაზისთვის (მაგ., მხოლოდ სნეკბარებზე).</b></span></span></li>
     </ul>
+    <div class="kicker">ერთი ძრავი, ნებისმიერი ქარხანა</div>
+    <p class="lead">ქარხნის ყველა თავისებურება ერთ <b>კონფიგურაციაშია</b> და არა კოდში. ახალი ქარხანა = ახალი კონფიგურაცია, პროგრამის გადაწერის გარეშე.</p>
+    <ul class="list">
+      <li><span class="n">⚙</span><span><b>რა შედის კონფიგურაციაში:</b> ხაზები და მათი ნორმა, გაჩერების წუთის ფასი, რეცეპტურა (BOM), წუნის დასაშვები %, საწყობის მინიმალური ნაშთები</span></li>
+      <li><span class="n">AI</span><span>დირექტორი ქარხანას ჩვეულებრივი სიტყვებით აღწერს, AI ამზადებს <b>კონფიგურაციის მონახაზს</b>, ადამიანი ამოწმებს და ადასტურებს</span></li>
+      <li><span class="n teal">✓</span><span>ერთი და იგივე წესების ძრავი ითვლის ₾-ს, მასის ბალანსს და ნაშთს <b>ნებისმიერ ხაზზე</b>: კგ, ცალი, მეტრი თუ მ³</span></li>
+    </ul>
+    <div class="chips"><span class="chip">კვება</span><span class="chip">ცემენტი</span><span class="chip">კაბელი</span><span class="chip">ავეჯი</span><span class="chip">სამშენებლო მასალა</span></div>
     <div class="kicker">კონფიდენციალურობა</div>
     <p class="lead">Gemini-ს არასდროს ეგზავნება კომპანიის სახელი, მუშის სახელი, ტელეფონი ან კლიენტის ვინაობა, მხოლოდ ანონიმური ტექსტი და რიცხვები. ბაზა იზოლირებულია კომპანიის მიხედვით და, სურვილის შემთხვევაში, ქარხნის <b>ლოკალურ სერვერზე</b> დგება.</p>
-    <div class="callout callout-hat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><b>გულწრფელად, დღევანდელი MVP:</b> ბოტი Meta-ს სატესტო ნომერზეა (პილოტში ჩაირთვება ოფიციალური); ავარია ტექსტით იგზავნება, ხმოვანი მუშაობს ცვლის ანგარიშზე. ქაღალდის ფოტოდან წაკითხვა (OCR) და RS.ge ზედნადებები ფაზა 2-ია.</div></div>
   `;
 
   return {
@@ -70,10 +100,11 @@ export default function create({ gsap, reduce }) {
     title: 'AI ლაპარაკობს, ციფრებს წესები ითვლის',
     view: { pos: [0, 9, 27], target: [0, 4.6, 0] },
     html,
-    enter() {},
-    spaceLabel: 'ძრავის ამუშავება',
-    space() { gsap.fromTo(state, { pulse: 1 }, { pulse: 0, duration: reduce ? 0 : 2.4, ease: 'power2.out' }); },
-    leave() {},
+    mount(el) { root = el; },
+    enter() { reveal(false); },
+    spaceLabel: 'ნებისმიერი ქარხანა',
+    space() { reveal(!shown); },
+    leave() { reveal(false); root = null; },
     update(dt, t) {
       const speed = 0.6 + state.pulse * 4;
       gears.forEach((g) => { g.rotation.y += dt * g.userData.dir * speed * 2; });

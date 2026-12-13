@@ -7,12 +7,11 @@ import { icon } from './kit.js';
 import intro from './slides/s0-intro.js';
 import leak from './slides/s1-leak.js';
 import gap from './slides/s2-gap.js';
+import barriers from './slides/s3-barriers.js';
 import flow from './slides/s4-flow.js';
-import incident from './slides/s5-incident.js';
 import filter from './slides/s6-filter.js';
 import ai from './slides/s7-ai.js';
 import money from './slides/s8-money.js';
-import pilot from './slides/s10-pilot.js';
 import team from './slides/s11-team.js';
 
 const gsap = window.gsap;
@@ -51,7 +50,7 @@ scene.add(embers());
 
 // ---------- slides ----------
 const ctx = { THREE, scene, gsap, camera, controls, renderer, canvas, reduce };
-const slides = [intro, leak, gap, flow, incident, filter, ai, money, pilot, team].map((make, i) => {
+const slides = [intro, leak, gap, barriers, flow, filter, ai, money, team].map((make, i) => {
   const s = make({ ...ctx, index: i + 1 });
   s.group.position.x += i * SPACING;
   scene.add(s.group);
@@ -167,7 +166,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'r' || e.key === 'R') flyTo(current, 1.2);
   else if (e.key === 'f' || e.key === 'F') document.getElementById('full').click();
   else if (e.key === 'i' || e.key === 'I') setPanel(!panelOpen);
-  else if (/^[0-9]$/.test(e.key)) go(e.key === '0' ? 9 : +e.key - 1);
+  else if (/^[1-9]$/.test(e.key)) go(+e.key - 1);
 });
 // arrow keys keep changing slides even when a slider has focus
 document.addEventListener('keydown', (e) => {
