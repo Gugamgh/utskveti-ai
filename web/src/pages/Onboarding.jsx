@@ -1,5 +1,7 @@
-import { AI_THINKING } from '../useFactoryPulse.js'
+import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
+import Mascot from '../components/Mascot.jsx'
+import { AI_THINKING } from '../useFactoryPulse.js'
 import { api, num } from '../api.js'
 
 // Onboarding: describe the factory → AI drafts a CompanyConfig → „აი რა გავიგე“ review with inline edits → save.
@@ -29,11 +31,31 @@ const nextId = (items, prefix) => {
   return `${prefix}_${n}`
 }
 
+// While the AI drafts: the parts of a factory config light up one after another.
+const PARTS = ['ხაზები', 'პროდუქცია', 'ცვლები', 'ნედლეული', 'ველები', 'ნორმები']
+function Assembling() {
+  const reduce = useReducedMotion()
+  return (
+    <div className="relative flex flex-wrap gap-2" aria-live="polite" aria-label="AI აწყობს">
+      {PARTS.map((p, i) => (
+        <motion.span
+          key={p}
+          className="rounded-full bg-white/5 px-3 py-1 text-sm text-concrete-300 ring-1 ring-white/10"
+          animate={reduce ? undefined : { backgroundColor: ['rgba(255,255,255,0.05)', 'rgba(242,183,5,0.35)', 'rgba(255,255,255,0.05)'], color: ['#d2cac0', '#ffffff', '#d2cac0'] }}
+          transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.3 }}
+        >
+          {p}
+        </motion.span>
+      ))}
+    </div>
+  )
+}
+
 function Card({ title, count, children, onAdd, addLabel }) {
   return (
     <section className="min-w-0 panel p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-bold">{title}{count != null && <span className="ml-1 font-normal text-concrete-500">({count})</span>}</h3>
+        <h3 className="display text-xl">{title}{count != null && <span className="ml-1 font-normal text-concrete-500">({count})</span>}</h3>
         {onAdd && (
           <button type="button" onClick={onAdd} className="rounded-xl px-2 py-1 text-sm text-concrete-500 hover:bg-concrete-100">+ {addLabel}</button>
         )}
@@ -352,53 +374,62 @@ export default function Onboarding({ onCompanySaved }) {
       <div className="max-w-3xl">
         <h1 className="display text-[32px] sm:text-[40px]">ახალი ქარხანა</h1>
         <p className="mt-1.5 text-concrete-500">
-          აღწერეთ ქარხანა ჩვეულებრივი ენით. AI ააწყობს ხაზებს, პროდუქციას, ცვლის ანგარიშის ველებს და ნორმებს.
-          შეამოწმეთ, საჭიროების შემთხვევაში შეასწორეთ და შეინახეთ.
+          ერთი სისტემა ნებისმიერი ქარხნისთვის: აღწერეთ ქარხანა ჩვეულებრივი ენით, AI ააწყობს ხაზებს, პროდუქციას,
+          ცვლის ანგარიშის ველებს და ნორმებს. თქვენ ამოწმებთ და ინახავთ.
         </p>
       </div>
 
-      <section className="grid gap-3 panel p-4 sm:p-5">
-        <label className="grid gap-1 text-sm sm:max-w-xs">
+      <section className="relative grid gap-4 overflow-hidden rounded-[28px] bg-concrete-900 p-5 text-white sm:p-7">
+        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgb(255_106_43/0.3),transparent)]" />
+        <div className="relative flex items-center gap-3">
+          <Mascot mood={busy && !draft ? 'thinking' : 'calm'} size={64} />
+          <p className="display text-2xl">მომიყევით თქვენს ქარხანაზე</p>
+        </div>
+        <label className="relative grid gap-1 text-sm text-concrete-300 sm:max-w-xs">
           კომპანიის id (ლათინურად)
-          <input id="company-id" className="rounded-xl border border-concrete-300 bg-white px-3 py-2 font-mono" value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
+          <input id="company-id" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 font-mono text-white" value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="relative grid gap-1 text-sm text-concrete-300">
           ქარხნის აღწერა
-          <textarea id="description" rows={5} className="rounded-xl border border-concrete-300 bg-white px-3 py-2" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <textarea id="description" rows={5} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-base leading-relaxed text-white" value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <button disabled={busy} onClick={generate} className="rounded-xl bg-concrete-900 px-5 py-2.5 text-white disabled:opacity-50">
+        <div className="relative flex flex-wrap items-center gap-3">
+          <button disabled={busy} onClick={generate} className="min-h-11 rounded-xl bg-flame px-5 font-semibold text-concrete-900 disabled:opacity-50">
             {busy && !draft ? 'AI აწყობს…' : 'კონფიგურაციის აწყობა'}
           </button>
           {companies.length > 0 && (
-            <span className="flex flex-wrap items-center gap-2 text-sm text-concrete-500">
+            <span className="flex flex-wrap items-center gap-2 text-sm text-concrete-300">
               ან დაიწყეთ არსებული ქარხნიდან:
               <select className="rounded-xl border border-concrete-300 bg-white px-2 py-1.5 text-concrete-900" value={template} onChange={(e) => setTemplate(e.target.value)} aria-label="ნიმუში">
                 <option value="">აირჩიეთ…</option>
                 {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              <button disabled={!template} onClick={fromTemplate} className="rounded-xl border border-concrete-300 px-3 py-1.5 text-concrete-900 disabled:opacity-50">გახსნა</button>
+              <button disabled={!template} onClick={fromTemplate} className="min-h-11 rounded-xl px-4 text-white ring-1 ring-white/20 hover:bg-white/10 disabled:opacity-40">გახსნა</button>
             </span>
           )}
         </div>
-        {error && <p className="rounded bg-red-100 p-3 text-sm text-red-800">{error}</p>}
+        {error && <p className="relative rounded-xl bg-red-100 p-3 text-sm text-red-800">{error}</p>}
+        {busy && !draft && <Assembling />}
       </section>
 
       {draft && (
         <div className="grid gap-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="display text-2xl">აი რა გავიგე</h2>
+            <div className="flex items-center gap-3">
+              <Mascot mood="happy" size={56} />
+              <div>
+              <h2 className="display text-3xl">აი რა გავიგე</h2>
               <p className="text-sm text-concrete-500">
                 {draft.source === 'ai' ? 'AI-ს მონახაზი' : 'არსებული ქარხნის ასლი'} — შეასწორეთ, რაც საჭიროა, და შეინახეთ.
               </p>
+              </div>
             </div>
-            <button type="button" onClick={toggleJson} className="rounded-xl border border-concrete-300 px-3 py-1.5 text-sm">
+            <button type="button" onClick={toggleJson} className="min-h-10 rounded-xl px-3 text-sm ring-1 ring-concrete-300 hover:bg-concrete-100">
               {showJson ? 'ჩვეულებრივი ხედი' : 'JSON (დეველოპერისთვის)'}
             </button>
           </div>
 
-          <div className={`rounded p-3 text-sm ${draft.valid ? 'bg-green-100 text-green-900' : 'bg-amber-100 text-amber-900'}`}>
+          <div className={`rounded-xl p-3 text-sm ${draft.valid ? 'bg-teal-soft text-teal' : 'bg-[#fff1c2] text-[#7a5600]'}`}>
             {draft.valid ? 'კონფიგურაცია ვალიდურია.' : `შესასწორებელია: ${draft.errors.join('; ')}`}
           </div>
 
@@ -412,7 +443,7 @@ export default function Onboarding({ onCompanySaved }) {
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <button onClick={save} disabled={busy} className="rounded-xl bg-signal px-4 py-2.5 font-medium text-white disabled:opacity-50">
+            <button onClick={save} disabled={busy} className="min-h-12 rounded-xl bg-flame px-6 font-semibold text-concrete-900 shadow-lg disabled:opacity-50">
               {busy ? 'ინახება…' : 'დამტკიცება და შენახვა'}
             </button>
             <span className="text-sm text-concrete-500">შეინახება როგორც <span className="font-mono">{draft.cfg.id}</span></span>

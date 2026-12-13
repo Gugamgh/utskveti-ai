@@ -5,7 +5,9 @@ import { api, date, gel, num } from '../api.js'
 import AlertList from '../components/AlertList.jsx'
 import CountUp from '../components/CountUp.jsx'
 import Icon from '../components/Icon.jsx'
+import IncidentBanner from '../components/IncidentBanner.jsx'
 import Mascot from '../components/Mascot.jsx'
+import WhatsAppDemo from '../components/WhatsAppDemo.jsx'
 import { Bars, Button, Loading, Panel, Switch } from '../components/ui.jsx'
 import usePoll from '../usePoll.js'
 
@@ -101,9 +103,16 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
           )}
         </div>
 
-        <div className="hidden justify-self-center md:block">
-          <Mascot mood={mood} size={190} />
-        </div>
+        {empty ? (
+          <div className="relative justify-self-center md:-my-2">
+            <WhatsAppDemo />
+            <div className="absolute -left-16 bottom-16 hidden md:block"><Mascot mood={mood} size={80} /></div>
+          </div>
+        ) : (
+          <div className="hidden justify-self-center md:block">
+            <Mascot mood={mood} size={190} />
+          </div>
+        )}
       </div>
 
       {/* action strip */}
@@ -314,6 +323,7 @@ export default function Dashboard({ cid, go }) {
 
   return (
     <div className="grid gap-5 sm:gap-6">
+      <IncidentBanner cid={cid} />
       <Hero report={report} losses={losses} alerts={alerts} pending={pending} lateOrders={lateOrders} low={low} go={go} />
 
       <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">

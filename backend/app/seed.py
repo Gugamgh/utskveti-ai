@@ -1,6 +1,6 @@
 """Demo data. Numbers are illustrative, not any real company's.
 
-python -m backend.app.seed           # reset DB, seed cement-demo with 14 days of history
+python -m backend.app.seed           # reset DB: food-demo (first) + cement-demo, 14 days of history each
 python -m backend.app.seed --all     # also add cable-demo (config only)
 """
 from __future__ import annotations
@@ -91,6 +91,100 @@ def seed_cement_history(conn, cfg: CompanyConfig, days: int = 14) -> int:
     return n
 
 
+# ---------------------------------------------------------------- food (snack bars, 50 g)
+
+# kg of each raw material per bar; every recipe adds up to the bar's 0.05 kg
+FOOD_RECIPES = {
+    "bar_fruit": {"oats_kg": 0.028, "fruit_kg": 0.018, "choc_kg": 0.004},
+    "bar_choc": {"oats_kg": 0.028, "fruit_kg": 0.008, "choc_kg": 0.014},
+    "bar_nut": {"oats_kg": 0.030, "fruit_kg": 0.012, "choc_kg": 0.008},
+}
+FOOD_REASONS = ["შეფუთვის კვანძი", "კონვეიერი", "ღუმელი", "ნედლეულის ლოდინი", "გაწმენდა / სანიტარია", "ელექტრობა"]
+# stock after seeding: chocolate just above its minimum, so one live report creates a purchase request
+FOOD_STOCK = {"oats": 2400, "dried_fruit": 900, "chocolate": 160, "film": 14000}
+FOOD_SHIFT_HOURS = {"day": "12:00", "evening": "20:00"}
+
+
+def _food_values(rng: random.Random, line: str, shift: str) -> dict:
+    product = rng.choice(["bar_fruit", "bar_fruit", "bar_choc", "bar_nut"])
+    output = round(rng.uniform(17500, 19200), -2)
+    # planted pattern: line 2, second shift — packaging crumples bars (scrap) and the packing unit jams
+    bad = line == "line_2" and shift == "evening"
+    scrap_pct = max(0.3, rng.gauss(2.5, 0.4) if bad else rng.gauss(1.15, 0.35))
+    scrap = output * 0.05 * scrap_pct / (100 - scrap_pct)
+    used = output * 0.05 + scrap
+    v = {"line": line, "shift": shift, "product": product, "output_pcs": output, "scrap_kg": round(scrap, 1)}
+    for key, share in FOOD_RECIPES[product].items():
+        v[key] = round(used * share / 0.05 * (1 + rng.gauss(0, 0.006)), 1)
+    v["film_m"] = round(output * 0.13 * (1 + scrap_pct / 100), -1)
+    downtime, reason = 0.0, None
+    if rng.random() < (0.4 if bad else 0.15):
+        downtime = rng.choice([0.5, 0.75, 1.0, 1.25] if bad else [0.25, 0.5])
+        weights = [10, 1, 0, 1, 0, 0] if bad else [1, 2, 1, 2, 1, 1]
+        reason = rng.choices(FOOD_REASONS, weights=weights)[0]
+    v["downtime_h"] = downtime
+    if reason:
+        v["downtime_reason"] = reason
+    return v
+
+
+def seed_food_history(conn, cfg: CompanyConfig, days: int = 14) -> int:
+    rng = random.Random(8)
+    n = 0
+    for d in range(days, 0, -1):
+        day = (date.today() - timedelta(days=d)).isoformat()
+        for shift in ("day", "evening"):
+            for line in ("line_1", "line_2"):
+                values = _food_values(rng, line, shift)
+                cur = conn.execute(
+                    """INSERT INTO records (company_id, created_at, shift_date, source, author, raw_text, status,
+                                            values_json) VALUES (?, ?, ?, 'import', 'seed', NULL, 'confirmed', ?)""",
+                    (cfg.id, f"{day}T{FOOD_SHIFT_HOURS[shift]}:00", day, json.dumps(values, ensure_ascii=False)),
+                )
+                engine.process_record(conn, cfg, cur.lastrowid, apply_stock=False)
+                n += 1
+    for material_id, qty in FOOD_STOCK.items():
+        conn.execute(
+            """INSERT INTO stock_movements (company_id, material_id, delta, reason, created_at)
+               VALUES (?, ?, ?, 'opening balance', ?)""",
+            (cfg.id, material_id, qty, db.now()),
+        )
+    return n
+
+
+def seed_food_orders(conn, cfg: CompanyConfig) -> int:
+    """Supermarket and pharmacy-chain orders (fictional names) sized from the seeded output."""
+    created = date.today() - timedelta(days=13)
+    created_at = f"{created.isoformat()}T09:00:00"
+    rows = conn.execute(
+        "SELECT values_json FROM records WHERE company_id = ? AND status = 'confirmed' AND shift_date >= ?",
+        (cfg.id, created.isoformat()))
+    made: dict[str, float] = {}
+    for r in rows:
+        v = json.loads(r["values_json"])
+        made[v["product"]] = made.get(v["product"], 0) + v["output_pcs"]
+
+    def thousands(x: float) -> float:
+        return float(round(x / 1000) * 1000)
+
+    def due(days: int) -> str:
+        return (date.today() + timedelta(days=days)).isoformat()
+
+    fruit = made.get("bar_fruit", 0)
+    first = thousands(fruit * 0.5)
+    orders = [
+        ("სუპერმარკეტების ქსელი „ალფა“", "bar_fruit", first, due(-3)),  # done
+        ("აფთიაქების ქსელი „ბეტა“", "bar_fruit", thousands((fruit - first) / 0.9), due(2)),  # almost done
+        ("სუპერმარკეტი „გამა“", "bar_choc", thousands(made.get("bar_choc", 0) / 0.75), due(-1)),  # late
+        ("ექსპორტი „დელტა“", "bar_nut", thousands(made.get("bar_nut", 0) * 2.5), due(10)),  # ~40 %
+    ]
+    for customer, product, qty, due_date in orders:
+        conn.execute(
+            "INSERT INTO orders (company_id, customer, product, qty, due_date, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (cfg.id, customer, product, qty, due_date, created_at))
+    return len(orders)
+
+
 def seed_orders(conn, cfg: CompanyConfig) -> int:
     """Demo orders sized from the seeded production so the dashboard shows every status:
     done, almost done (~92 %), late (~70 %), open. Customers are fictional."""
@@ -137,11 +231,15 @@ def reset(conn, include_cable: bool = True) -> dict:
         conn.execute(f'DELETE FROM "{table}"')
     if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").fetchone():
         conn.execute("DELETE FROM sqlite_sequence")  # ids start from 1 again
+    food = load_config("food-demo")  # first: the app opens with it
+    db.save_company(conn, food)
+    records = seed_food_history(conn, food)
+    orders = seed_food_orders(conn, food)
     cement = load_config("cement-demo")
     db.save_company(conn, cement)
-    records = seed_cement_history(conn, cement)
-    orders = seed_orders(conn, cement)
-    companies = [cement.id]
+    records += seed_cement_history(conn, cement)
+    orders += seed_orders(conn, cement)
+    companies = [food.id, cement.id]
     if include_cable:
         db.save_company(conn, load_config("cable-demo"))
         companies.append("cable-demo")
@@ -154,7 +252,7 @@ def main() -> None:
     db.init_db()
     with db.session() as conn:
         out = reset(conn, include_cable="--all" in sys.argv)
-    print(f"cement-demo: {out['records']} records, {out['orders']} orders")
+    print(f"{', '.join(c for c in out['companies'] if c != 'cable-demo')}: {out['records']} records, {out['orders']} orders")
     if "cable-demo" in out["companies"]:
         print("cable-demo: config only")
     print(f"database: {DATABASE_PATH}")

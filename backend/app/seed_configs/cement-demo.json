@@ -4,58 +4,350 @@
   "industry": "ცემენტი",
   "currency": "GEL",
   "lines": [
-    {"id": "mill_1", "name": "წისქვილი 1", "aliases": ["პირველი წისქვილი", "მ1", "ცემენტის წისქვილი 1"]},
-    {"id": "mill_2", "name": "წისქვილი 2", "aliases": ["მეორე წისქვილი", "მ2", "ცემენტის წისქვილი 2"]}
+    {
+      "id": "mill_1",
+      "name": "წისქვილი 1",
+      "aliases": [
+        "პირველი წისქვილი",
+        "მ1",
+        "ცემენტის წისქვილი 1"
+      ]
+    },
+    {
+      "id": "mill_2",
+      "name": "წისქვილი 2",
+      "aliases": [
+        "მეორე წისქვილი",
+        "მ2",
+        "ცემენტის წისქვილი 2"
+      ]
+    }
   ],
   "products": [
-    {"id": "m400", "name": "CEM II/A-P 32.5N", "unit": "ტ", "aliases": ["M400", "400", "32.5", "ცემი 2", "მ400"]},
-    {"id": "m500", "name": "CEM I 42.5R", "unit": "ტ", "aliases": ["M500", "500", "42.5", "ცემი 1", "პორტლანდცემენტი", "მ500"]}
+    {
+      "id": "m400",
+      "name": "CEM II/A-P 32.5N",
+      "unit": "ტ",
+      "aliases": [
+        "M400",
+        "400",
+        "32.5",
+        "ცემი 2",
+        "მ400"
+      ]
+    },
+    {
+      "id": "m500",
+      "name": "CEM I 42.5R",
+      "unit": "ტ",
+      "aliases": [
+        "M500",
+        "500",
+        "42.5",
+        "ცემი 1",
+        "პორტლანდცემენტი",
+        "მ500"
+      ]
+    }
   ],
   "shifts": [
-    {"id": "day", "name": "დღის ცვლა", "start": "08:00", "end": "16:00", "aliases": ["დღე", "პირველი ცვლა"]},
-    {"id": "evening", "name": "საღამოს ცვლა", "start": "16:00", "end": "00:00", "aliases": ["საღამო", "მეორე ცვლა"]},
-    {"id": "night", "name": "ღამის ცვლა", "start": "00:00", "end": "08:00", "aliases": ["ღამე", "მესამე ცვლა"]}
+    {
+      "id": "day",
+      "name": "დღის ცვლა",
+      "start": "08:00",
+      "end": "16:00",
+      "aliases": [
+        "დღე",
+        "პირველი ცვლა"
+      ]
+    },
+    {
+      "id": "evening",
+      "name": "საღამოს ცვლა",
+      "start": "16:00",
+      "end": "00:00",
+      "aliases": [
+        "საღამო",
+        "მეორე ცვლა"
+      ]
+    },
+    {
+      "id": "night",
+      "name": "ღამის ცვლა",
+      "start": "00:00",
+      "end": "08:00",
+      "aliases": [
+        "ღამე",
+        "მესამე ცვლა"
+      ]
+    }
   ],
   "materials": [
-    {"id": "clinker", "name": "კლინკერი", "unit": "ტ", "price_gel": 160, "stock_min": 2000, "reorder_qty": 5000},
-    {"id": "gypsum", "name": "თაბაშირი", "unit": "ტ", "price_gel": 60, "stock_min": 300, "reorder_qty": 1000},
-    {"id": "additive", "name": "დანამატი (კირქვა)", "unit": "ტ", "price_gel": 25, "stock_min": 400, "reorder_qty": 1500}
+    {
+      "id": "clinker",
+      "name": "კლინკერი",
+      "unit": "ტ",
+      "price_gel": 160,
+      "stock_min": 2000,
+      "reorder_qty": 5000
+    },
+    {
+      "id": "gypsum",
+      "name": "თაბაშირი",
+      "unit": "ტ",
+      "price_gel": 60,
+      "stock_min": 300,
+      "reorder_qty": 1000
+    },
+    {
+      "id": "additive",
+      "name": "დანამატი (კირქვა)",
+      "unit": "ტ",
+      "price_gel": 25,
+      "stock_min": 400,
+      "reorder_qty": 1500
+    }
   ],
-  "downtime_reasons": ["ლენტური კონვეიერი", "სეპარატორი", "ელექტრობა", "ნედლეულის მიწოდება", "ციკლონის გაჭედვა", "სველი მასალის გაჭედვა სადინარში", "ლენტზე ნარჩენი", "გეგმიური რემონტი", "სხვა"],
+  "downtime_reasons": [
+    "ლენტური კონვეიერი",
+    "სეპარატორი",
+    "ელექტრობა",
+    "ნედლეულის მიწოდება",
+    "ციკლონის გაჭედვა",
+    "სველი მასალის გაჭედვა სადინარში",
+    "ლენტზე ნარჩენი",
+    "გეგმიური რემონტი",
+    "სხვა"
+  ],
   "report_fields": [
-    {"key": "line", "label": "წისქვილი", "type": "ref", "ref": "lines"},
-    {"key": "shift", "label": "ცვლა", "type": "ref", "ref": "shifts"},
-    {"key": "product", "label": "მარკა", "type": "ref", "ref": "products"},
-    {"key": "output_t", "label": "გამოშვება", "type": "number", "unit": "ტ", "role": "output"},
-    {"key": "energy_kwh", "label": "ელექტროენერგია", "type": "number", "unit": "კვტსთ", "hint": "მრიცხველის სხვაობა ცვლის განმავლობაში"},
-    {"key": "clinker_t", "label": "კლინკერი", "type": "number", "unit": "ტ", "consumes": "clinker"},
-    {"key": "gypsum_t", "label": "თაბაშირი", "type": "number", "unit": "ტ", "consumes": "gypsum"},
-    {"key": "additive_t", "label": "დანამატი", "type": "number", "unit": "ტ", "consumes": "additive", "required": false},
-    {"key": "blaine_cm2g", "label": "ბლეინი", "type": "number", "unit": "სმ²/გ", "required": false, "hint": "ლაბორატორია: კუთრი ზედაპირი (Blaine)"},
-    {"key": "residue45_pct", "label": "ნარჩენი 45 მკმ", "type": "number", "unit": "%", "required": false, "hint": "ლაბორატორია: ნარჩენი 45 მკმ საცერზე"},
-    {"key": "so3_pct", "label": "SO₃", "type": "number", "unit": "%", "required": false, "hint": "ლაბორატორია: SO₃ შემცველობა"},
-    {"key": "downtime_h", "label": "გაჩერება", "type": "number", "unit": "სთ", "required": false, "role": "downtime_hours", "hint": "0 თუ არ გაჩერებულა"},
-    {"key": "downtime_reason", "label": "გაჩერების მიზეზი", "type": "enum", "required": false, "role": "downtime_reason",
-     "options": ["ლენტური კონვეიერი", "სეპარატორი", "ელექტრობა", "ნედლეულის მიწოდება", "ციკლონის გაჭედვა", "სველი მასალის გაჭედვა სადინარში", "ლენტზე ნარჩენი", "გეგმიური რემონტი", "სხვა"]},
-    {"key": "note", "label": "შენიშვნა", "type": "text", "required": false}
+    {
+      "key": "line",
+      "label": "წისქვილი",
+      "type": "ref",
+      "ref": "lines"
+    },
+    {
+      "key": "shift",
+      "label": "ცვლა",
+      "type": "ref",
+      "ref": "shifts"
+    },
+    {
+      "key": "product",
+      "label": "მარკა",
+      "type": "ref",
+      "ref": "products"
+    },
+    {
+      "key": "output_t",
+      "label": "გამოშვება",
+      "type": "number",
+      "unit": "ტ",
+      "role": "output"
+    },
+    {
+      "key": "energy_kwh",
+      "label": "ელექტროენერგია",
+      "type": "number",
+      "unit": "კვტსთ",
+      "hint": "მრიცხველის სხვაობა ცვლის განმავლობაში"
+    },
+    {
+      "key": "clinker_t",
+      "label": "კლინკერი",
+      "type": "number",
+      "unit": "ტ",
+      "consumes": "clinker"
+    },
+    {
+      "key": "gypsum_t",
+      "label": "თაბაშირი",
+      "type": "number",
+      "unit": "ტ",
+      "consumes": "gypsum"
+    },
+    {
+      "key": "additive_t",
+      "label": "დანამატი",
+      "type": "number",
+      "unit": "ტ",
+      "consumes": "additive",
+      "required": false
+    },
+    {
+      "key": "blaine_cm2g",
+      "label": "ბლეინი",
+      "type": "number",
+      "unit": "სმ²/გ",
+      "required": false,
+      "hint": "ლაბორატორია: კუთრი ზედაპირი (Blaine)"
+    },
+    {
+      "key": "residue45_pct",
+      "label": "ნარჩენი 45 მკმ",
+      "type": "number",
+      "unit": "%",
+      "required": false,
+      "hint": "ლაბორატორია: ნარჩენი 45 მკმ საცერზე"
+    },
+    {
+      "key": "so3_pct",
+      "label": "SO₃",
+      "type": "number",
+      "unit": "%",
+      "required": false,
+      "hint": "ლაბორატორია: SO₃ შემცველობა"
+    },
+    {
+      "key": "downtime_h",
+      "label": "გაჩერება",
+      "type": "number",
+      "unit": "სთ",
+      "required": false,
+      "role": "downtime_hours",
+      "hint": "0 თუ არ გაჩერებულა"
+    },
+    {
+      "key": "downtime_reason",
+      "label": "გაჩერების მიზეზი",
+      "type": "enum",
+      "required": false,
+      "role": "downtime_reason",
+      "options": [
+        "ლენტური კონვეიერი",
+        "სეპარატორი",
+        "ელექტრობა",
+        "ნედლეულის მიწოდება",
+        "ციკლონის გაჭედვა",
+        "სველი მასალის გაჭედვა სადინარში",
+        "ლენტზე ნარჩენი",
+        "გეგმიური რემონტი",
+        "სხვა"
+      ]
+    },
+    {
+      "key": "note",
+      "label": "შენიშვნა",
+      "type": "text",
+      "required": false
+    }
   ],
   "metrics": [
-    {"id": "kwh_per_t", "label": "ენერგია", "unit": "კვტსთ/ტ", "formula": "energy_kwh / output_t"},
-    {"id": "clinker_factor", "label": "კლინკერის წილი", "unit": "", "formula": "clinker_t / output_t"},
-    {"id": "gypsum_pct", "label": "თაბაშირის %", "unit": "%", "formula": "gypsum_t / output_t * 100"},
-    {"id": "downtime", "label": "გაჩერება", "unit": "სთ", "formula": "downtime_h"},
-    {"id": "blaine", "label": "ბლეინი", "unit": "სმ²/გ", "formula": "blaine_cm2g"},
-    {"id": "residue45", "label": "ნარჩენი 45 მკმ", "unit": "%", "formula": "residue45_pct"},
-    {"id": "so3", "label": "SO₃", "unit": "%", "formula": "so3_pct"},
-    {"id": "cost_per_t", "label": "თვითღირებულება", "unit": "₾/ტ", "formula": "(clinker_t * 160 + gypsum_t * 60 + additive_t * 25 + energy_kwh * 0.30) / output_t"}
+    {
+      "id": "kwh_per_t",
+      "label": "ენერგია",
+      "unit": "კვტსთ/ტ",
+      "formula": "energy_kwh / output_t"
+    },
+    {
+      "id": "clinker_factor",
+      "label": "კლინკერის წილი",
+      "unit": "",
+      "formula": "clinker_t / output_t"
+    },
+    {
+      "id": "gypsum_pct",
+      "label": "თაბაშირის %",
+      "unit": "%",
+      "formula": "gypsum_t / output_t * 100"
+    },
+    {
+      "id": "downtime",
+      "label": "გაჩერება",
+      "unit": "სთ",
+      "formula": "downtime_h"
+    },
+    {
+      "id": "blaine",
+      "label": "ბლეინი",
+      "unit": "სმ²/გ",
+      "formula": "blaine_cm2g"
+    },
+    {
+      "id": "residue45",
+      "label": "ნარჩენი 45 მკმ",
+      "unit": "%",
+      "formula": "residue45_pct"
+    },
+    {
+      "id": "so3",
+      "label": "SO₃",
+      "unit": "%",
+      "formula": "so3_pct"
+    },
+    {
+      "id": "cost_per_t",
+      "label": "თვითღირებულება",
+      "unit": "₾/ტ",
+      "formula": "(clinker_t * 160 + gypsum_t * 60 + additive_t * 25 + energy_kwh * 0.30) / output_t"
+    }
   ],
   "norms": [
-    {"metric": "kwh_per_t", "max": 32, "cost_per_unit_gel": 0.30, "multiplier_field": "output_t", "critical_ratio": 0.05},
-    {"metric": "clinker_factor", "product": "m400", "max": 0.88, "cost_per_unit_gel": 160, "multiplier_field": "output_t"},
-    {"metric": "clinker_factor", "product": "m500", "max": 0.95, "cost_per_unit_gel": 160, "multiplier_field": "output_t"},
-    {"metric": "downtime", "max": 0.5, "cost_per_unit_gel": 400, "critical_ratio": 1.0},
-    {"metric": "blaine", "min": 3500, "cost_per_unit_gel": 0, "critical_ratio": 0.05},
-    {"metric": "residue45", "max": 12, "cost_per_unit_gel": 0, "critical_ratio": 0.2},
-    {"metric": "so3", "max": 3.5, "cost_per_unit_gel": 0, "critical_ratio": 0.05}
-  ]
+    {
+      "metric": "kwh_per_t",
+      "max": 32,
+      "cost_per_unit_gel": 0.3,
+      "multiplier_field": "output_t",
+      "critical_ratio": 0.05
+    },
+    {
+      "metric": "clinker_factor",
+      "product": "m400",
+      "max": 0.88,
+      "cost_per_unit_gel": 160,
+      "multiplier_field": "output_t"
+    },
+    {
+      "metric": "clinker_factor",
+      "product": "m500",
+      "max": 0.96,
+      "cost_per_unit_gel": 160,
+      "multiplier_field": "output_t"
+    },
+    {
+      "metric": "downtime",
+      "max": 0.5,
+      "cost_per_unit_gel": 2500,
+      "critical_ratio": 1.0
+    },
+    {
+      "metric": "blaine",
+      "min": 3500,
+      "cost_per_unit_gel": 0,
+      "critical_ratio": 0.05
+    },
+    {
+      "metric": "residue45",
+      "max": 12,
+      "cost_per_unit_gel": 0,
+      "critical_ratio": 0.2
+    },
+    {
+      "metric": "so3",
+      "max": 3.5,
+      "cost_per_unit_gel": 0,
+      "critical_ratio": 0.05
+    }
+  ],
+  "mass_balance": {
+    "inputs": [
+      {
+        "field": "clinker_t"
+      },
+      {
+        "field": "gypsum_t"
+      },
+      {
+        "field": "additive_t"
+      }
+    ],
+    "outputs": [
+      {
+        "field": "output_t"
+      }
+    ],
+    "tolerance_pct": 3,
+    "unit": "ტ"
+  },
+  "downtime_cost_per_hour_gel": 2500
 }

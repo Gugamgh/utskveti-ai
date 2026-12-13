@@ -85,6 +85,10 @@ export const api = {
     call('GET', `${c(cid)}/analytics/${name}?${new URLSearchParams(params)}`),
   dailyReport: (cid) => call('GET', `${c(cid)}/report/daily`),
   ask: (cid, question) => call('POST', `${c(cid)}/ask`, { question }),
+  // incidents („ავარია“ / „ჩაირთო“): {id, line, line_name, reason, started_at, duration_min, cost_per_hour_gel, loss_gel, …}
+  activeIncidents: (cid) => call('GET', `${c(cid)}/incidents/active`),
+  openIncident: (cid, line, reason) => call('POST', `${c(cid)}/incidents`, { line, reason, reported_by: 'ვები' }),
+  resolveIncident: (cid, id) => call('POST', `${c(cid)}/incidents/${id}/resolve`),
   onboardingDraft: (description, company_id, name) =>
     call('POST', '/onboarding/draft', { description, company_id, name }),
 }

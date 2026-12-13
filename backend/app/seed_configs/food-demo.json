@@ -1,0 +1,58 @@
+{
+  "id": "food-demo",
+  "name": "დემო კვების საწარმო",
+  "industry": "კვება (სნეკბარი, 50 გ)",
+  "currency": "GEL",
+  "lines": [
+    {"id": "line_1", "name": "ხაზი 1", "aliases": ["პირველი ხაზი", "ხ1", "xazi 1", "линия 1"]},
+    {"id": "line_2", "name": "ხაზი 2", "aliases": ["მეორე ხაზი", "ხ2", "xazi 2", "линия 2"]}
+  ],
+  "products": [
+    {"id": "bar_fruit", "name": "სნეკბარი ჩირით", "unit": "ცალი", "aliases": ["სნეკბარი", "სნექბარი", "ჩირიანი", "ჩირით", "snekbari"]},
+    {"id": "bar_choc", "name": "სნეკბარი შოკოლადით", "unit": "ცალი", "aliases": ["შოკოლადიანი", "შოკოლადით", "შოკოლადის სნეკბარი"]},
+    {"id": "bar_nut", "name": "სნეკბარი თხილით", "unit": "ცალი", "aliases": ["თხილიანი", "თხილით"]}
+  ],
+  "shifts": [
+    {"id": "day", "name": "დღის ცვლა", "start": "08:00", "end": "16:00", "aliases": ["დღე", "პირველი ცვლა", "I ცვლა"]},
+    {"id": "evening", "name": "მეორე ცვლა", "start": "16:00", "end": "00:00", "aliases": ["საღამოს ცვლა", "საღამო", "II ცვლა"]}
+  ],
+  "materials": [
+    {"id": "oats", "name": "შვრია", "unit": "კგ", "price_gel": 3.2, "stock_min": 800, "reorder_qty": 3000},
+    {"id": "dried_fruit", "name": "ჩირი", "unit": "კგ", "price_gel": 14, "stock_min": 300, "reorder_qty": 1000},
+    {"id": "chocolate", "name": "შოკოლადი", "unit": "კგ", "price_gel": 22, "stock_min": 150, "reorder_qty": 500},
+    {"id": "film", "name": "შესაფუთი ფირი", "unit": "მ", "price_gel": 0.08, "stock_min": 5000, "reorder_qty": 20000}
+  ],
+  "downtime_reasons": ["შეფუთვის კვანძი", "კონვეიერი", "ღუმელი", "ნედლეულის ლოდინი", "გაწმენდა / სანიტარია", "ელექტრობა", "სხვა"],
+  "report_fields": [
+    {"key": "line", "label": "ხაზი", "type": "ref", "ref": "lines"},
+    {"key": "shift", "label": "ცვლა", "type": "ref", "ref": "shifts"},
+    {"key": "product", "label": "პროდუქტი", "type": "ref", "ref": "products"},
+    {"key": "batch", "label": "პარტია", "type": "text", "required": false, "hint": "პარტიის ნომერი, თუ მუშამ თქვა"},
+    {"key": "output_pcs", "label": "გამოშვება", "type": "number", "unit": "ცალი", "role": "output"},
+    {"key": "scrap_kg", "label": "ბრაკი", "type": "number", "unit": "კგ", "required": false, "hint": "დაზიანებული ან გადაგდებული პროდუქცია, 0 თუ არ იყო"},
+    {"key": "oats_kg", "label": "შვრია", "type": "number", "unit": "კგ", "consumes": "oats"},
+    {"key": "fruit_kg", "label": "ჩირი", "type": "number", "unit": "კგ", "consumes": "dried_fruit"},
+    {"key": "choc_kg", "label": "შოკოლადი", "type": "number", "unit": "კგ", "consumes": "chocolate", "required": false},
+    {"key": "film_m", "label": "შესაფუთი ფირი", "type": "number", "unit": "მ", "consumes": "film", "required": false},
+    {"key": "downtime_h", "label": "გაჩერება", "type": "number", "unit": "სთ", "required": false, "role": "downtime_hours", "hint": "საათებში: 45 წუთი = 0.75; 0 თუ არ გაჩერებულა"},
+    {"key": "downtime_reason", "label": "გაჩერების მიზეზი", "type": "enum", "required": false, "role": "downtime_reason",
+     "options": ["შეფუთვის კვანძი", "კონვეიერი", "ღუმელი", "ნედლეულის ლოდინი", "გაწმენდა / სანიტარია", "ელექტრობა", "სხვა"]},
+    {"key": "note", "label": "შენიშვნა", "type": "text", "required": false}
+  ],
+  "metrics": [
+    {"id": "scrap_pct", "label": "ბრაკი", "unit": "%", "formula": "scrap_kg / (output_pcs * 0.05 + scrap_kg) * 100"},
+    {"id": "downtime", "label": "გაჩერება", "unit": "სთ", "formula": "downtime_h"},
+    {"id": "cost_per_1000", "label": "თვითღირებულება", "unit": "₾/1000 ც", "formula": "(oats_kg * 3.2 + fruit_kg * 14 + choc_kg * 22) / output_pcs * 1000"}
+  ],
+  "norms": [
+    {"metric": "scrap_pct", "max": 1.5, "cost_per_unit_gel": 0.009, "multiplier_field": "output_pcs", "critical_ratio": 0.5},
+    {"metric": "downtime", "max": 0.25, "cost_per_unit_gel": 1100, "critical_ratio": 1.0}
+  ],
+  "mass_balance": {
+    "inputs": [{"field": "oats_kg"}, {"field": "fruit_kg"}, {"field": "choc_kg"}],
+    "outputs": [{"field": "output_pcs", "factor": 0.05}, {"field": "scrap_kg"}],
+    "tolerance_pct": 3,
+    "unit": "კგ"
+  },
+  "downtime_cost_per_hour_gel": 1100
+}

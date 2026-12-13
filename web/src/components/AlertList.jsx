@@ -4,7 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 const KIND = {
   norm: { label: 'ნორმა', cls: 'bg-concrete-100 text-concrete-700' },
   stock: { label: 'მარაგი', cls: 'bg-teal-soft text-teal' },
-  mismatch: { label: 'მრიცხველი ≠ ოპერატორი', cls: 'bg-violet-100 text-violet-800' },
+  mismatch: { label: 'შემოწმება ≠ ოპერატორი', cls: 'bg-violet-100 text-violet-800' },
+  incident: { label: 'ავარია', cls: 'bg-red-100 text-red-800' },
 }
 
 const SEV = {

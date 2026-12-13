@@ -75,6 +75,19 @@ CREATE TABLE IF NOT EXISTS readings (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_readings_key ON readings(company_id, shift_date, line, shift);
+CREATE TABLE IF NOT EXISTS incidents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL,
+    line TEXT NOT NULL,
+    reason TEXT,
+    reason_option TEXT,
+    reported_by TEXT,
+    raw_text TEXT,
+    started_at TEXT NOT NULL,
+    resolved_at TEXT,
+    record_id INTEGER
+);
+CREATE INDEX IF NOT EXISTS ix_incidents_open ON incidents(company_id, resolved_at);
 CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id TEXT NOT NULL,
@@ -141,7 +154,7 @@ def get_config(conn: sqlite3.Connection, company_id: str) -> CompanyConfig | Non
 
 
 def list_companies(conn: sqlite3.Connection) -> list[sqlite3.Row]:
-    return conn.execute("SELECT id, name, industry FROM companies ORDER BY created_at").fetchall()
+    return conn.execute("SELECT id, name, industry FROM companies ORDER BY created_at, rowid").fetchall()
 
 
 # ---------------------------------------------------------------- row -> model
