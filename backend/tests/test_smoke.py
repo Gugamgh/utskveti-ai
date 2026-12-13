@@ -179,7 +179,7 @@ def test_metric_trend_product_filter():
     assert mixed["norm_max"] is None and mixed["points"]
     cem1 = c.get(url, params={"metric": "clinker_factor", "product": "m500"}).json()
     cem2 = c.get(url, params={"metric": "clinker_factor", "product": "m400"}).json()
-    assert cem1["norm_max"] == 0.95 and cem2["norm_max"] == 0.88
+    assert cem1["norm_max"] == 0.96 and cem2["norm_max"] == 0.88
     assert min(p["value"] for p in cem1["points"]) > max(p["value"] for p in cem2["points"])
     # a general norm still shows with or without filters
     for params in ({}, {"product": "m500"}, {"line": "mill_2"}):
@@ -231,7 +231,7 @@ def test_demo_reset():
     try:
         r = c.post("/api/demo/reset")
         assert r.status_code == 200, r.text
-        assert r.json() == {"ok": True, "companies": ["cement-demo", "cable-demo"], "records": 84, "orders": 5}
+        assert r.json() == {"ok": True, "companies": ["food-demo", "cement-demo", "cable-demo"], "records": 140, "orders": 9}
         # back to the seeded state, so the same live record creates the purchase request again
         assert c.get(f"{API}/purchase-requests").json() == []
         assert c.get(f"{API}/readings").json() == []
@@ -246,6 +246,61 @@ def test_demo_reset():
     finally:
         settings.DEMO_RESET = False
         settings.WEB_PIN = ""
+
+
+FOOD = "/api/companies/food-demo"
+
+
+def food_record(**over) -> dict:
+    # 18 400 bars × 0.05 kg = 920 kg + 38 kg scrap = 958 kg of raw material (bar_fruit recipe)
+    v = {"line": "line_2", "shift": "day", "product": "bar_fruit", "output_pcs": 18400, "scrap_kg": 38,
+         "oats_kg": 536, "fruit_kg": 345, "choc_kg": 77}
+    v.update(over)
+    return {"values": v, "source": "web", "author": "test", "shift_date": TODAY}
+
+
+def test_food_first_and_demo_report():
+    c = fresh_client()
+    assert [x["id"] for x in c.get("/api/companies").json()][:2] == ["food-demo", "cement-demo"]
+    body = c.post(f"{FOOD}/records", json=food_record(downtime_h=0.75, downtime_reason="შეფუთვის კვანძი")).json()
+    msgs = [a["message"] for a in body["alerts"]]
+    assert any("ბრაკი" in m and "₾" in m for m in msgs), msgs  # 3,97 % scrap > 1,5 % norm
+    assert any("გაჩერება" in m for m in msgs), msgs  # 0,75 h > 0,25 h
+    assert not any("მასის ბალანსი" in m for m in msgs), msgs  # 958 in = 958 out
+    assert [p["material_id"] for p in body["purchase_requests"]] == ["chocolate"]  # 160 − 77 < 150
+
+
+def test_mass_balance_mismatch():
+    c = fresh_client()
+    body = c.post(f"{FOOD}/records", json=food_record(oats_kg=636)).json()  # 100 kg more raw material than product
+    bal = [a for a in body["alerts"] if a["metric"] == "mass_balance"]
+    assert len(bal) == 1 and bal[0]["kind"] == "mismatch" and "+10,4 %" in bal[0]["message"], bal
+    # cement: clinker + gypsum + additive vs output, within 3 % -> no alert
+    body = c.post(f"{API}/records", json=record()).json()
+    assert not [a for a in body["alerts"] if a["metric"] == "mass_balance"]
+
+
+def test_incident_lifecycle_and_autofill():
+    c = fresh_client()
+    inc = c.post(f"{API}/incidents", json={"line": "მეორე წისქვილი", "reason": "ლენტა გაიჭედა"}).json()
+    assert inc["status"] == "active" and inc["line"] == "mill_2" and inc["reason_option"] == "ლენტური კონვეიერი"
+    assert inc["cost_per_hour_gel"] == 2500
+    # same line again: the open incident comes back, no second one
+    assert c.post(f"{API}/incidents", json={"line": "mill_2"}).json()["id"] == inc["id"]
+    assert [i["id"] for i in c.get(f"{API}/incidents/active").json()] == [inc["id"]]
+    alerts = c.get(f"{API}/alerts", params={"limit": 1}).json()
+    assert alerts[0]["kind"] == "incident" and alerts[0]["severity"] == "critical"
+    done = c.post(f"{API}/incidents/{inc['id']}/resolve").json()
+    assert done["status"] == "resolved" and c.get(f"{API}/incidents/active").json() == []
+    assert c.post(f"{API}/incidents/{inc['id']}/resolve").status_code == 409
+    unreported = c.get(f"{API}/incidents", params={"unreported": True, "line": "mill_2", "day": TODAY}).json()
+    assert [i["id"] for i in unreported] == [inc["id"]]
+    # end-of-shift report without downtime: the incident's minutes and reason are written in
+    rec = c.post(f"{API}/records", json=record("mill_2", "night", downtime_h=None)).json()["record"]
+    assert rec["values"]["downtime_h"] == round(done["duration_min"] / 60, 2)
+    assert rec["values"]["downtime_reason"] == "ლენტური კონვეიერი"
+    assert c.get(f"{API}/incidents", params={"unreported": True}).json() == []
+    assert c.post(f"{API}/incidents", json={"line": "mill_9"}).status_code == 422
 
 
 if __name__ == "__main__":

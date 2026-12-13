@@ -38,7 +38,7 @@ export default function PinScreen({ onUnlocked }) {
           <Mascot mood={error ? 'alert' : busy ? 'thinking' : 'calm'} size={120} />
         </div>
         <div className="text-center">
-          <div className="display text-3xl">U-TSKVETA <span className="text-signal">AI</span></div>
+          <div className="display text-3xl">Uwyveta <span className="text-signal">AI</span></div>
           <p className="mt-1 text-sm text-concrete-500">წარმოება წყვეტის გარეშე</p>
         </div>
         <div>

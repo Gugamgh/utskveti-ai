@@ -1,4 +1,4 @@
-# Uwyveti AI — instructions for Claude Code
+# Uwyveta AI — instructions for Claude Code
 
 Hackathon project (HACKTORY, 24 hours). Georgian AI tool for factories: operators report shifts in WhatsApp,
 a rules engine turns them into GEL losses, stock and purchase requests, the director sees it in WhatsApp + web.

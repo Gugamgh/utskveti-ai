@@ -83,6 +83,19 @@ class Norm(BaseModel):
         return self
 
 
+class BalanceTerm(BaseModel):
+    field: str
+    factor: float = Field(default=1.0, gt=0, description="converts the field to the balance unit, e.g. 0.05 kg per piece")
+
+
+class MassBalance(BaseModel):
+    """Raw materials in ≈ product out + scrap. A gap above tolerance_pct is a 'mismatch' alert (anti-fraud)."""
+    inputs: list[BalanceTerm]
+    outputs: list[BalanceTerm]
+    tolerance_pct: float = Field(default=3.0, gt=0)
+    unit: str = "კგ"
+
+
 class CompanyConfig(BaseModel):
     id: str = Field(pattern=ID_PATTERN)
     name: str
@@ -96,6 +109,9 @@ class CompanyConfig(BaseModel):
     report_fields: list[ReportField]
     metrics: list[Metric] = []
     norms: list[Norm] = []
+    mass_balance: MassBalance | None = None
+    # live incident counter (₾ per hour of a stopped line); falls back to the downtime norm's cost
+    downtime_cost_per_hour_gel: float | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _cross_refs(self) -> CompanyConfig:
@@ -110,6 +126,10 @@ class CompanyConfig(BaseModel):
                 raise ValueError(f"norm references unknown metric {n.metric}")
             if n.multiplier_field and n.multiplier_field not in field_keys:
                 raise ValueError(f"norm multiplier_field {n.multiplier_field} is not a report field")
+        if self.mass_balance:
+            for t in self.mass_balance.inputs + self.mass_balance.outputs:
+                if t.field not in field_keys:
+                    raise ValueError(f"mass_balance field {t.field} is not a report field")
         return self
 
     def field(self, key: str) -> ReportField | None:
@@ -165,7 +185,8 @@ class Alert(BaseModel):
     id: int
     company_id: str
     record_id: int | None
-    kind: Literal["norm", "stock", "mismatch"]  # mismatch = meter reading vs operator report differs > 3 %
+    # mismatch = meter reading or mass balance vs operator report differs > 3 %; incident = line stopped / restarted
+    kind: Literal["norm", "stock", "mismatch", "incident"]
     severity: Literal["warning", "critical"]
     message: str  # Georgian, ready to show
     metric: str | None
@@ -254,6 +275,32 @@ class ReadingResult(BaseModel):
     """Response of POST /readings: mismatch alerts if a confirmed record for that shift already exists."""
     reading: Reading
     alerts: list[Alert]
+
+
+# ---------------------------------------------------------------- incidents („ავარია“ / „ჩაირთო“)
+
+class IncidentIn(BaseModel):
+    line: str = Field(description="line id, name or alias")
+    reason: str | None = Field(default=None, description="free text, e.g. „ლენტა გაიჭედა“")
+    reported_by: str | None = None
+    raw_text: str | None = None
+
+
+class Incident(BaseModel):
+    id: int
+    company_id: str
+    line: str  # line id
+    line_name: str
+    reason: str | None
+    reason_option: str | None  # the downtime_reason option the reason matched, if any
+    reported_by: str | None
+    started_at: str
+    resolved_at: str | None
+    status: Literal["active", "resolved"]
+    duration_min: float  # so far, for an active incident
+    cost_per_hour_gel: float
+    loss_gel: float  # duration × cost per hour
+    record_id: int | None  # shift report it was written into
 
 
 # ---------------------------------------------------------------- orders

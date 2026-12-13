@@ -1,4 +1,4 @@
-# CONTRACT — Uwyveti AI
+# CONTRACT — Uwyveta AI
 
 The agreement between the three parts (backend · ai+bot · web). **Change it only by agreement of the
 whole team**, and update `backend/app/schemas.py` in the same commit — that file is the source of truth
@@ -53,8 +53,17 @@ Rules:
 - **Meter mismatch:** when a record is confirmed and a meter reading exists for the same shift_date + line + shift
   + field, a difference over 3 % creates a `mismatch` alert (critical over 10 %). Posting a reading for a shift
   that already has a confirmed record checks it right away.
+- **Mass balance** (optional `mass_balance` in the config): raw materials in vs product + scrap out, e.g.
+  `{"inputs": [{"field": "oats_kg"}, …], "outputs": [{"field": "output_pcs", "factor": 0.05}, {"field": "scrap_kg"}],
+  "tolerance_pct": 3, "unit": "კგ"}`. A gap above the tolerance is a `mismatch` alert with `metric: "mass_balance"`
+  (critical above 3 × tolerance). Skipped when no input or no output is reported.
+- **Incidents** („ავარია“ / „ჩაირთო“): a line stopped mid-shift. The live ₾ counter uses
+  `downtime_cost_per_hour_gel` (optional), else the downtime norm's `cost_per_unit_gel` (₾ per hour).
+  Resolved incidents of the same line and day are written into the next confirmed shift report when its
+  `downtime_hours` field is empty (minutes → hours, reason matched to a `downtime_reason` option), and are linked to
+  that record so they never count twice.
 
-Examples: `backend/app/seed_configs/cement-demo.json`, `cable-demo.json`.
+Examples: `backend/app/seed_configs/food-demo.json` (opens first), `cement-demo.json`, `cable-demo.json`.
 
 ## 3. Shapes returned by the API
 
@@ -66,11 +75,20 @@ Examples: `backend/app/seed_configs/cement-demo.json`, `cable-demo.json`.
   "metrics": { "kwh_per_t": 34.63, ... } }
 
 // Alert
-{ "id": 1, "company_id": "...", "record_id": 85, "kind": "norm|stock|mismatch", "severity": "warning|critical",
+{ "id": 1, "company_id": "...", "record_id": 85, "kind": "norm|stock|mismatch|incident", "severity": "warning|critical",
   "message": "წისქვილი 2: ენერგია 34,63 კვტსთ/ტ, ნორმა ≤ 32 → +324 ₾",   // Georgian, ready to show
   "metric": "kwh_per_t", "value": 34.634, "limit": 32, "impact_gel": 324.0, "created_at": "..." }
 // mismatch: metric = field key, value = operator's number, limit = meter's number, impact_gel = 0
 //   "წისქვილი 2: მრიცხველი 14 650 კვტსთ, ოპერატორი 14 200 (−3,1 %)"
+// mismatch with metric "mass_balance": value = raw materials in, limit = product + scrap out
+// incident: record_id null; critical „ავარია · ხაზი 2 გაჩერდა: …“ on open,
+//   warning „ჩაირთო · ხაზი 2 · გაჩერება 23 წთ → 422 ₾“ (impact_gel = the loss) on resolve
+
+// Incident  (POST /incidents, GET /incidents/active, POST /incidents/{id}/resolve)
+{ "id": 3, "company_id": "food-demo", "line": "line_2", "line_name": "ხაზი 2",
+  "reason": "შეფუთვის კვანძი გაიჭედა", "reason_option": "შეფუთვის კვანძი", "reported_by": "Giorgi",
+  "started_at": "2026-12-13T08:20:05", "resolved_at": null, "status": "active|resolved",
+  "duration_min": 12.5, "cost_per_hour_gel": 1100, "loss_gel": 229.17, "record_id": null }
 
 // PurchaseRequest
 { "id": 1, "company_id": "...", "material_id": "gypsum", "material_name": "თაბაშირი", "qty": 1000,
@@ -134,6 +152,10 @@ If `WEB_PIN` is set in `.env`, every route except `/health` needs the header `X-
 | GET | `/companies/{cid}/readings?day=&limit=` | Gio | `[Reading]` newest first |
 | GET | `/companies/{cid}/orders` | Gio | `[Order]` earliest due first (= `orders_status`) |
 | POST | `/companies/{cid}/orders` | Gio | `OrderIn` → `Order` |
+| POST | `/companies/{cid}/incidents` | Gio | `{line, reason?, reported_by?, raw_text?}` → `Incident`; same line already stopped → that incident |
+| GET | `/companies/{cid}/incidents/active` | Gio | `[Incident]` — the live banner polls it every 3 s |
+| GET | `/companies/{cid}/incidents?day=&line=&unreported=&limit=` | Gio | `[Incident]` newest first; `unreported=true` = resolved, not yet in a report |
+| POST | `/companies/{cid}/incidents/{id}/resolve` | Gio | → `Incident` with final minutes and ₾; 409 if already resolved |
 | GET | `/companies/{cid}/export/records.csv?from=&to=` | Gio | confirmed records; for FINA / ORIS / 1C |
 | GET | `/companies/{cid}/export/stock.csv` | Gio | UTF-8 BOM, `;` separator, decimal comma, Georgian headers |
 | GET | `/companies/{cid}/analytics/{name}?…` | CC1 | see §5 |

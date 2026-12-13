@@ -7,14 +7,27 @@ from typing import Any
 HELP_WORDS = {"დახმარება", "გამარჯობა", "help", "start", "hi"}
 REPORT_WORDS = {"ანგარიში", "რეპორტი", "report"}
 CANCEL_WORDS = {"გაუქმება", "cancel"}
+FACTORY_WORDS = ("ქარხანა", "qarxana", "factory")  # „ქარხანა 2“ switches this phone to another factory
+# mid-shift breakdown: a message starting with one of these, or saying a line stopped without quantities
+INCIDENT_WORDS = ("ავარია", "avaria", "авария")
+STOPPED_WORDS = ("გაჩერდა", "გაიჭედა", "gacherda", "gaicheda", "остановил", "встал")
+LINE_STOPPED_WORDS = ("გაჩერდა", "gacherda", "остановилась", "остановился", "встал")  # say only that the line stopped
+RESTART_WORDS = ("ჩაირთო", "ჩავრთეთ", "chairto", "chavrtet", "заработал", "запустил")
 
 HELP = (
-    "გამარჯობა! მე ვარ Uwyveti AI ბოტი.\n\n"
-    "ცვლის შედეგი თავისუფლად მომწერეთ ან ხმოვანი გამოგზავნეთ, მაგალითად:\n"
-    "„წისქვილი 2, ღამის ცვლა, 410 ტ M500, 1 სთ გაჩერება ლენტის გამო, 14 200 კვტსთ“\n\n"
+    "გამარჯობა! მე ვარ Uwyveta AI ბოტი.\n\n"
+    "ცვლის ბოლოს შედეგი თავისუფლად მომწერეთ ან ხმოვანი გამოგზავნეთ, მაგალითად:\n"
+    "„ხაზი 2, დღის ცვლა — 18 400 ცალი სნეკბარი, 38 კგ ბრაკი, ხაზი 45 წუთი გაჩერდა“\n\n"
+    "ავარია შუა ცვლაში: „ავარია: ხაზი 2 გაჩერდა, შეფუთვის კვანძი გაიჭედა“ — დირექტორი მაშინვე იგებს.\n"
+    "ხაზი რომ აამუშავებთ: „ჩაირთო“ — გაჩერების წუთები ცვლის ანგარიშში თვითონ ჩაიწერება.\n\n"
     "„ანგარიში“ — დღის ანგარიში\n„გაუქმება“ — მიმდინარე ჩანაწერის გაუქმება\n"
+    "„ქარხანა“ — სხვა ქარხნის არჩევა (დემო)\n"
     "დირექტორს შეუძლია მონაცემებზე ნებისმიერი კითხვა დაწეროს (კითხვა „?“-ით დაასრულეთ)."
 )
+ASK_LINE = "რომელი ხაზი გაჩერდა? ({lines})"
+NO_INCIDENT = "აქტიური ავარია არ არის — ყველა ხაზი მუშაობს."
+FACTORY_SET = "✅ ახლა მუშაობთ: {name}"
+FROM_INCIDENTS = "⏱ გაჩერება დღევანდელი ავარიებიდან თვითონ ჩაიწერა."
 SAVED = "✅ შენახულია."
 CANCELLED = "გაუქმებულია."
 NO_DRAFT = "დასადასტურებელი ჩანაწერი არ არის. მომწერეთ ცვლის შედეგი."
@@ -52,8 +65,40 @@ def record_summary(values: dict, config: dict, warnings: list[dict] | None = Non
     return head + "გთხოვთ შეამოწმოთ:\n" + "\n".join(lines)
 
 
+def _hhmm(iso: str) -> str:
+    return iso[11:16] if iso and len(iso) >= 16 else ""
+
+
+def incident_opened(inc: dict, director: bool = False) -> str:
+    """Reply to the worker who reported the breakdown (with the ₾ rate when the director is the same phone)."""
+    out = [f"🔴 ავარია დაფიქსირდა · {inc['line_name']} · {_hhmm(inc['started_at'])}"]
+    if director and inc["cost_per_hour_gel"]:
+        out.append(f"ყოველი წუთი ≈ {_fmt(round(inc['cost_per_hour_gel'] / 60))} ₾")
+    out.append("ხაზი რომ ჩაირთვება, მომწერეთ „ჩაირთო“.")
+    return "\n".join(out)
+
+
+def incident_alert(inc: dict) -> str:
+    """Instant message to the director."""
+    reason = f"\nმიზეზი: {inc['reason']}" if inc.get("reason") else ""
+    rate = f"\nყოველი წუთი ≈ {_fmt(round(inc['cost_per_hour_gel'] / 60))} ₾" if inc["cost_per_hour_gel"] else ""
+    who = f" · {inc['reported_by']}" if inc.get("reported_by") else ""
+    return f"🔴 ავარია · {inc['line_name']} გაჩერდა · {_hhmm(inc['started_at'])}{who}{reason}{rate}"
+
+
+def incident_closed(inc: dict, for_director: bool = False) -> str:
+    loss = f" · ზარალი {_fmt(round(inc['loss_gel']))} ₾" if inc["loss_gel"] else ""
+    line = f"✅ ჩაირთო · {inc['line_name']} · გაჩერება {_fmt(round(inc['duration_min']))} წთ{loss}"
+    return line if for_director else line + "\nწუთები ცვლის ანგარიშში თვითონ ჩაიწერება."
+
+
+def factory_list(companies: list[dict], current: str) -> str:
+    rows = [f"{i}. {c['name']}" + (" ← ახლა" if c["id"] == current else "") for i, c in enumerate(companies, 1)]
+    return "ქარხნები:\n" + "\n".join(rows) + "\n\nასარჩევად მომწერეთ, მაგ.: „ქარხანა 2“"
+
+
 def alert(a: dict) -> str:
-    if a["kind"] == "mismatch":  # meter vs operator
+    if a["kind"] == "mismatch":  # meter / mass balance vs operator
         return f"🔍 {a['message']}"
     icon = "🔴" if a["severity"] == "critical" else "🟠"
     return f"{icon} {a['message']}"

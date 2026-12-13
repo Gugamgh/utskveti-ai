@@ -5,6 +5,7 @@ import { api, date, gel, num } from '../api.js'
 import AlertList from '../components/AlertList.jsx'
 import CountUp from '../components/CountUp.jsx'
 import Icon from '../components/Icon.jsx'
+import IncidentBanner from '../components/IncidentBanner.jsx'
 import Mascot from '../components/Mascot.jsx'
 import { Bars, Button, Loading, Panel, Switch } from '../components/ui.jsx'
 import usePoll from '../usePoll.js'
@@ -314,6 +315,7 @@ export default function Dashboard({ cid, go }) {
 
   return (
     <div className="grid gap-5 sm:gap-6">
+      <IncidentBanner cid={cid} />
       <Hero report={report} losses={losses} alerts={alerts} pending={pending} lateOrders={lateOrders} low={low} go={go} />
 
       <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">

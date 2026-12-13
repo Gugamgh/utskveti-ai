@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime
 from typing import Any
 
 from . import db
@@ -238,6 +239,109 @@ def check_mismatch(conn: sqlite3.Connection, cfg: CompanyConfig, values: dict[st
     return out
 
 
+# ---------------------------------------------------------------- mass balance (anti-fraud, level 2)
+
+def check_balance(cfg: CompanyConfig, values: dict[str, Any]) -> dict | None:
+    """Raw materials in vs product + scrap out. Skipped when an input or output is not reported at all."""
+    mb = cfg.mass_balance
+    if mb is None:
+        return None
+
+    def total(terms) -> float | None:
+        reported = [t for t in terms if values.get(t.field) not in (None, "")]
+        if not reported:
+            return None
+        return sum(float(values[t.field]) * t.factor for t in reported)
+
+    inp, out = total(mb.inputs), total(mb.outputs)
+    if not inp or not out:
+        return None
+    pct = (inp - out) / out * 100
+    if abs(pct) <= mb.tolerance_pct:
+        return None
+    line_key = cfg.key_for_ref("lines")
+    where = cfg.name_of("lines", values[line_key]) if line_key and values.get(line_key) else cfg.name
+    sign = "+" if pct > 0 else "−"
+    return dict(
+        kind="mismatch", severity="critical" if abs(pct) > 3 * mb.tolerance_pct else "warning",
+        metric="mass_balance", value=round(inp, 2), limit=round(out, 2), impact_gel=0,
+        message=f"{where}: მასის ბალანსი — ნედლეული {fmt(inp)} {mb.unit}, პროდუქცია + ბრაკი {fmt(out)} {mb.unit} "
+                f"({sign}{fmt(abs(pct), 1)} %)",
+    )
+
+
+# ---------------------------------------------------------------- incidents („ავარია“ / „ჩაირთო“)
+
+def downtime_cost_per_hour(cfg: CompanyConfig) -> float:
+    """₾ lost per hour of a stopped line: the config value, else the downtime norm's cost per hour."""
+    if cfg.downtime_cost_per_hour_gel is not None:
+        return cfg.downtime_cost_per_hour_gel
+    hours_key = cfg.key_for_role("downtime_hours")
+    for n in cfg.norms:
+        m = next((x for x in cfg.metrics if x.id == n.metric), None)
+        if m and hours_key and m.formula.strip() == hours_key and not n.multiplier_field:
+            return n.cost_per_unit_gel
+    return 0.0
+
+
+def match_reason(cfg: CompanyConfig, text: str | None) -> str | None:
+    """Free text („ლენტა გაიჭედა“) -> a downtime_reason option („ლენტური კონვეიერი“) by word stems."""
+    if not text:
+        return None
+    reason_key = cfg.key_for_role("downtime_reason")
+    f = cfg.field(reason_key) if reason_key else None
+    options = (f.options if f and f.options else cfg.downtime_reasons) or []
+    words = [w for w in text.lower().replace(",", " ").replace(".", " ").split() if len(w) >= 4]
+    best, score = None, 0
+    for opt in options:
+        stems = [w[:4] for w in opt.lower().split() if len(w) >= 4]
+        s = sum(1 for st in stems if any(w.startswith(st) for w in words))
+        if s > score:
+            best, score = opt, s
+    return best
+
+
+def _parse_dt(s: str) -> datetime:
+    return datetime.fromisoformat(s)
+
+
+def to_incident(row: sqlite3.Row, cfg: CompanyConfig) -> dict:
+    end = _parse_dt(row["resolved_at"]) if row["resolved_at"] else datetime.now()
+    minutes = max(0.0, (end - _parse_dt(row["started_at"])).total_seconds() / 60)
+    cost = downtime_cost_per_hour(cfg)
+    return dict(
+        id=row["id"], company_id=row["company_id"], line=row["line"], line_name=cfg.name_of("lines", row["line"]),
+        reason=row["reason"], reason_option=row["reason_option"], reported_by=row["reported_by"],
+        started_at=row["started_at"], resolved_at=row["resolved_at"],
+        status="resolved" if row["resolved_at"] else "active",
+        duration_min=round(minutes, 1), cost_per_hour_gel=cost, loss_gel=round(minutes / 60 * cost, 2),
+        record_id=row["record_id"],
+    )
+
+
+def fill_from_incidents(conn: sqlite3.Connection, cfg: CompanyConfig, values: dict[str, Any],
+                        shift_date: str) -> list[int]:
+    """Resolved incidents of this line and day not yet in a report: if the operator left downtime empty,
+    write their minutes and reason into the report (the worker doesn't type them twice). Returns their ids,
+    which the caller links to the record either way, so they are never counted twice."""
+    line_key = cfg.key_for_ref("lines")
+    if not line_key or not values.get(line_key):
+        return []
+    rows = conn.execute(
+        """SELECT * FROM incidents WHERE company_id = ? AND line = ? AND resolved_at IS NOT NULL
+           AND record_id IS NULL AND substr(started_at, 1, 10) = ? ORDER BY id""",
+        (cfg.id, values[line_key], shift_date)).fetchall()
+    if not rows:
+        return []
+    hours_key, reason_key = cfg.key_for_role("downtime_hours"), cfg.key_for_role("downtime_reason")
+    if hours_key and not values.get(hours_key):
+        values[hours_key] = round(sum(to_incident(r, cfg)["duration_min"] for r in rows) / 60, 2)
+        reason = next((r["reason_option"] for r in reversed(rows) if r["reason_option"]), None)
+        if reason_key and reason and not values.get(reason_key):
+            values[reason_key] = reason
+    return [r["id"] for r in rows]
+
+
 # ---------------------------------------------------------------- processing
 
 def insert_alert(conn: sqlite3.Connection, company_id: str, record_id: int | None, a: dict,
@@ -261,6 +365,9 @@ def process_record(conn: sqlite3.Connection, cfg: CompanyConfig, record_id: int,
     conn.execute("UPDATE records SET metrics_json = ? WHERE id = ?", (json.dumps(metrics), record_id))
 
     found = check_norms(cfg, values, metrics) + check_mismatch(conn, cfg, values, row["shift_date"])
+    balance = check_balance(cfg, values)
+    if balance:
+        found.append(balance)
     alerts = [insert_alert(conn, cfg.id, record_id, a, created_at) for a in found]
     prs: list[PurchaseRequest] = []
     if not apply_stock:

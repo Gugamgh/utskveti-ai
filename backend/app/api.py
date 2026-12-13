@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from . import db, engine, export, importing, seed, settings
 from .analytics import ANALYTICS, daily_summary
 from .schemas import (Alert, AskIn, AskOut, CheckIn, CheckOut, CompanyConfig, CompanySummary, ImportResult,
-                      OnboardingIn, OnboardingOut, Order, OrderIn, PurchaseRequest, Reading, ReadingIn,
+                      Incident, IncidentIn, OnboardingIn, OnboardingOut, Order, OrderIn, PurchaseRequest, Reading, ReadingIn,
                       ReadingResult, Record, RecordIn, RecordResult, StockItem)
 
 router = APIRouter(prefix="/api")
@@ -100,12 +100,16 @@ def _store_record(conn, cfg: CompanyConfig, body: RecordIn) -> int:
     values, errors = engine.validate_values(cfg, body.values)
     if errors and body.status == "confirmed":
         raise HTTPException(422, {"field_errors": [e.model_dump() for e in errors]})
+    shift_date = body.shift_date or date.today().isoformat()
+    incident_ids = engine.fill_from_incidents(conn, cfg, values, shift_date) if body.status == "confirmed" else []
     cur = conn.execute(
         """INSERT INTO records (company_id, created_at, shift_date, source, author, raw_text, status, values_json)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (cfg.id, db.now(), body.shift_date or date.today().isoformat(), body.source, body.author,
+        (cfg.id, db.now(), shift_date, body.source, body.author,
          body.raw_text, body.status, json.dumps(values, ensure_ascii=False)),
     )
+    for iid in incident_ids:
+        conn.execute("UPDATE incidents SET record_id = ? WHERE id = ?", (cur.lastrowid, iid))
     return cur.lastrowid
 
 
@@ -256,6 +260,80 @@ def list_readings(cid: str, day: str | None = None, limit: int = 100):
             sql, args = sql + " AND shift_date = ?", args + [day]
         rows = conn.execute(sql + " ORDER BY id DESC LIMIT ?", args + [limit])
         return [db.to_reading(r) for r in rows]
+
+
+# ---------------------------------------------------------------- incidents („ავარია“ / „ჩაირთო“)
+
+@router.post("/companies/{cid}/incidents", response_model=Incident)
+def create_incident(cid: str, body: IncidentIn):
+    """A line stopped mid-shift. If that line already has an active incident, returns it unchanged."""
+    with db.session() as conn:
+        cfg = _config(conn, cid)
+        line = engine.match_ref(cfg, "lines", body.line)
+        if line is None:
+            raise HTTPException(422, {"field_errors": [{"key": "line", "error": "unknown lines item"}]})
+        open_row = conn.execute(
+            "SELECT * FROM incidents WHERE company_id = ? AND line = ? AND resolved_at IS NULL", (cid, line)).fetchone()
+        if open_row:
+            return engine.to_incident(open_row, cfg)
+        now = db.now()
+        cur = conn.execute(
+            """INSERT INTO incidents (company_id, line, reason, reason_option, reported_by, raw_text, started_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (cid, line, body.reason, engine.match_reason(cfg, body.reason), body.reported_by, body.raw_text, now))
+        reason = f": {body.reason}" if body.reason else ""
+        engine.insert_alert(conn, cid, None, dict(
+            kind="incident", severity="critical", metric=None, value=None, limit=None, impact_gel=0,
+            message=f"ავარია · {cfg.name_of('lines', line)} გაჩერდა{reason}"), now)
+        return engine.to_incident(conn.execute("SELECT * FROM incidents WHERE id = ?", (cur.lastrowid,)).fetchone(), cfg)
+
+
+@router.get("/companies/{cid}/incidents/active", response_model=list[Incident])
+def active_incidents(cid: str):
+    """Lines stopped right now, with minutes and ₾ so far (the live banner polls this)."""
+    with db.session() as conn:
+        cfg = _config(conn, cid)
+        rows = conn.execute(
+            "SELECT * FROM incidents WHERE company_id = ? AND resolved_at IS NULL ORDER BY id", (cid,))
+        return [engine.to_incident(r, cfg) for r in rows]
+
+
+@router.get("/companies/{cid}/incidents", response_model=list[Incident])
+def list_incidents(cid: str, day: str | None = None, line: str | None = None, unreported: bool = False,
+                   limit: int = 50):
+    """Newest first. unreported=true: resolved but not yet written into a shift report (the bot pre-fills them)."""
+    with db.session() as conn:
+        cfg = _config(conn, cid)
+        sql, args = "SELECT * FROM incidents WHERE company_id = ?", [cid]
+        if day:
+            sql, args = sql + " AND substr(started_at, 1, 10) = ?", args + [day]
+        if line:
+            sql, args = sql + " AND line = ?", args + [engine.match_ref(cfg, "lines", line) or line]
+        if unreported:
+            sql += " AND resolved_at IS NOT NULL AND record_id IS NULL"
+        rows = conn.execute(sql + " ORDER BY id DESC LIMIT ?", args + [limit])
+        return [engine.to_incident(r, cfg) for r in rows]
+
+
+@router.post("/companies/{cid}/incidents/{iid}/resolve", response_model=Incident)
+def resolve_incident(cid: str, iid: int):
+    """The line runs again: stop the timer, store the minutes and the ₾ lost."""
+    with db.session() as conn:
+        cfg = _config(conn, cid)
+        row = conn.execute("SELECT * FROM incidents WHERE id = ? AND company_id = ?", (iid, cid)).fetchone()
+        if row is None:
+            raise HTTPException(404, "incident not found")
+        if row["resolved_at"]:
+            raise HTTPException(409, "already resolved")
+        now = db.now()
+        conn.execute("UPDATE incidents SET resolved_at = ? WHERE id = ?", (now, iid))
+        inc = engine.to_incident(conn.execute("SELECT * FROM incidents WHERE id = ?", (iid,)).fetchone(), cfg)
+        engine.insert_alert(conn, cid, None, dict(
+            kind="incident", severity="warning", metric="downtime", value=inc["duration_min"], limit=None,
+            impact_gel=inc["loss_gel"],
+            message=f"ჩაირთო · {inc['line_name']} · გაჩერება {engine.fmt(inc['duration_min'])} წთ"
+                    + (f" → {engine.fmt(inc['loss_gel'])} ₾" if inc["loss_gel"] else "")), now)
+        return inc
 
 
 # ---------------------------------------------------------------- orders

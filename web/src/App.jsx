@@ -28,7 +28,7 @@ const TABS = [
 function Brand({ small }) {
   return (
     <div className={`display text-white ${small ? 'text-lg' : 'text-xl'}`}>
-      U-TSKVETA <span className="text-flame">AI</span>
+      Uwyveta <span className="text-flame">AI</span>
     </div>
   )
 }
