@@ -7,7 +7,7 @@ import { api, num } from '../api.js'
 // Onboarding: describe the factory → AI drafts a CompanyConfig → „აი რა გავიგე“ review with inline edits → save.
 // Raw JSON stays available behind a toggle.
 
-const EXAMPLE = 'კაბელის ქარხანა გვაქვს: ადიდვის და შეგრეხვის დანადგარი, ორი ექსტრუდერი. ვამზადებთ ВВГ 3x2.5 და 3x4 კაბელს. ვხარჯავთ სპილენძს და PVC გრანულას. ორი 12-საათიანი ცვლა. ხშირად ვჩერდებით გადაწყობის გამო.'
+const EXAMPLE = 'კაბელის ქარხანა გვაქვს: ადიდების და შეგრეხვის დანადგარი, ორი ექსტრუდერი. ვამზადებთ ВВГ 3x2.5 და 3x4 კაბელს. ვხარჯავთ სპილენძს და PVC გრანულას. ორი 12-საათიანი ცვლა. ხშირად ვჩერდებით გადაწყობის გამო.'
 
 const TYPE_LABEL = { number: 'რიცხვი', text: 'ტექსტი', enum: 'სიიდან', ref: 'არჩევანი' }
 const REF_LABEL = { lines: 'ხაზებიდან', products: 'პროდუქციიდან', shifts: 'ცვლებიდან' }

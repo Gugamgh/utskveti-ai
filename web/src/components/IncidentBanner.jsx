@@ -10,11 +10,11 @@ import Mascot from './Mascot.jsx'
 
 const POLL_MS = 3000
 
-function elapsedMs(startedAt, now) {
+export function elapsedMs(startedAt, now) {
   return Math.max(0, now - new Date(startedAt).getTime())
 }
 
-function clock(ms) {
+export function clock(ms) {
   const s = Math.floor(ms / 1000)
   const h = Math.floor(s / 3600)
   const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0')
@@ -111,11 +111,12 @@ function Resolved({ inc }) {
 
 const RESOLVED_MS = 6000
 
-export default function IncidentBanner({ cid, onChange }) {
+export default function IncidentBanner({ cid, onChange, onActive }) {
   const { data, refresh } = usePoll(() => api.activeIncidents(cid).catch(() => []), [cid], POLL_MS)
   const [now, setNow] = useState(Date.now())
   const [busy, setBusy] = useState(null)
   const active = data ?? []
+  useEffect(() => { if (data) onActive?.(data) }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!active.length) return undefined

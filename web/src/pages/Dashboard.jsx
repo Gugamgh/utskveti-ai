@@ -5,7 +5,7 @@ import { api, date, gel, num } from '../api.js'
 import AlertList from '../components/AlertList.jsx'
 import CountUp from '../components/CountUp.jsx'
 import Icon from '../components/Icon.jsx'
-import IncidentBanner from '../components/IncidentBanner.jsx'
+import IncidentBanner, { clock, elapsedMs } from '../components/IncidentBanner.jsx'
 import Mascot from '../components/Mascot.jsx'
 import WhatsAppDemo from '../components/WhatsAppDemo.jsx'
 import { Bars, Button, Loading, Panel, Switch } from '../components/ui.jsx'
@@ -36,14 +36,125 @@ const LOSS_GROUPS = [
 
 /* ---------- hero: the finding of the day, set large ---------- */
 
-function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
+// the shift running right now, from the config's start/end times (handles shifts that cross midnight)
+function currentShift(shifts = []) {
+  const d = new Date()
+  const now = d.getHours() * 60 + d.getMinutes()
+  const min = (t) => { const [h, m] = (t ?? '').split(':').map(Number); return h * 60 + (m || 0) }
+  return shifts.find((s) => {
+    if (!s.start || !s.end) return false
+    const a = min(s.start)
+    const b = min(s.end)
+    return a < b ? now >= a && now < b : now >= a || now < b
+  })
+}
+
+// ticks once a second, only while something on screen is counting
+function useNow(active) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!active) return undefined
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [active])
+  return now
+}
+
+function LineCard({ line, norms, metrics, loss, share, incident, now, i }) {
+  const reduce = useReducedMotion()
+  const stopped = !!incident
+  const ms = stopped ? elapsedMs(incident.started_at, now) : 0
+  const lost = stopped ? (ms / 3_600_000) * (incident.cost_per_hour_gel ?? 0) : 0
+  const hot = share >= 0.5 && loss > 0
+  return (
+    <motion.li
+      initial={reduce ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: reduce ? 0 : 0.15 + i * 0.08, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className={`relative min-w-0 rounded-2xl border p-4 transition-colors duration-300 ${stopped ? 'border-[#e0312a] bg-[#7a1410]/45 shadow-[0_0_28px_rgb(224_49_42/0.35)]' : 'border-white/10 bg-white/5'}`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="display text-xl text-white">{line.name}</span>
+        <span className={`flex items-center gap-1.5 text-xs font-semibold ${stopped ? 'text-[#ffb3a7]' : 'text-[#7fd6c4]'}`}>
+          <span className="relative flex h-2 w-2">
+            <span className={`live-ping absolute inline-flex h-full w-full rounded-full ${stopped ? 'bg-[#e0312a]' : 'bg-[#2fb39a]'}`} />
+            <span className={`relative inline-flex h-2 w-2 rounded-full ${stopped ? 'bg-[#e0312a]' : 'bg-[#2fb39a]'}`} />
+          </span>
+          {stopped ? 'გაჩერებულია' : 'მუშაობს'}
+        </span>
+      </div>
+
+      {stopped ? (
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+          <span className="gauge num text-3xl text-white">{clock(ms)}</span>
+          <span className="gauge num text-3xl text-[#ffb08a]">{lost < 1000 ? `${num(lost, 2)} ₾` : gel(lost)}</span>
+          {incident.reason && <span className="w-full truncate text-xs text-[#ffd9d2]">{incident.reason}</span>}
+        </div>
+      ) : (
+        <p className="mt-1.5 truncate text-xs text-concrete-300">
+          {norms.length
+            ? norms.map((n) => {
+                const m = metrics.find((x) => x.id === n.metric)
+                const v = n.max != null ? `≤ ${num(n.max, 2)}` : `≥ ${num(n.min, 2)}`
+                return `${m?.label ?? n.metric} ${v}${m?.unit ? ` ${m.unit}` : ''}`
+              }).join(' · ')
+            : 'ნორმა არ არის მითითებული'}
+        </p>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-concrete-500">{DAYS} დღე:</span>
+        <span className={`num rounded-full px-2 py-0.5 font-semibold ${hot ? 'bg-hat/20 text-hat ring-1 ring-hat/40' : 'bg-white/10 text-concrete-100'}`}>
+          {loss > 0 ? `${gel(loss)} დანაკარგი` : 'დანაკარგი არ არის'}
+        </span>
+        {hot && <span className="num font-semibold text-hat">{num(share * 100, 0)}% ჯამის</span>}
+      </div>
+    </motion.li>
+  )
+}
+
+function LineStrip({ config, losses, incidents }) {
+  const now = useNow(incidents.length > 0)
+  const lines = config.lines ?? []
+  if (!lines.length) return null
+  const week = losses.reduce((s, r) => s + r.impact_gel, 0)
+  // norms that apply to a line: its own first, then factory-wide; two are enough for a card
+  const normsFor = (id) => {
+    const own = config.norms.filter((n) => n.line === id && !n.product)
+    const all = config.norms.filter((n) => !n.line && !n.product && !own.some((o) => o.metric === n.metric))
+    return [...own, ...all].slice(0, 2)
+  }
+  return (
+    <ul className="relative grid gap-3 px-5 pb-6 sm:grid-cols-2 sm:px-8 sm:pb-8">
+      {lines.map((l, i) => {
+        const loss = losses.find((r) => r.key === l.id)?.impact_gel ?? 0
+        return (
+          <LineCard
+            key={l.id}
+            i={i}
+            line={l}
+            norms={normsFor(l.id)}
+            metrics={config.metrics}
+            loss={loss}
+            share={week ? loss / week : 0}
+            incident={incidents.find((x) => x.line === l.id)}
+            now={now}
+          />
+        )
+      })}
+    </ul>
+  )
+}
+
+function Hero({ config, report, losses, alerts, incidents, pending, lateOrders, low, go }) {
   const reduce = useReducedMotion()
   const loss = report.impact_gel_total
   const empty = report.records === 0
   const week = losses.reduce((s, r) => s + r.impact_gel, 0)
   const worst = [...losses].sort((a, b) => b.impact_gel - a.impact_gel)[0]
   const critical = alerts.some((a) => a.severity === 'critical' && a.created_at?.slice(0, 10) === report.date)
-  const mood = empty ? 'sleep' : critical ? 'critical' : loss > 0 ? 'alert' : 'calm'
+  const mood = incidents.length || critical ? 'critical' : empty ? 'calm' : loss > 0 ? 'alert' : 'calm'
+  const shift = currentShift(config.shifts)
   const output = report.output.map((o) => `${num(o.qty, 0)} ${o.unit}`).join(' · ')
 
   // the day's loss grew while the director watches: one kick of the number, the mascot jolts
@@ -55,7 +166,7 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
   }, [loss])
 
   const headline = empty
-    ? 'დღეს ჯერ ჩანაწერი არ შემოსულა'
+    ? shift ? `საამქრო მუშაობს · ${shift.name}` : 'საამქრო მზადაა'
     : loss > 0
       ? 'დღეს ნორმიდან გადახრამ დაგვიჯდა'
       : 'დღეს ყველა მაჩვენებელი ნორმაშია'
@@ -80,7 +191,7 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
               <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-[#2fb39a]" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#2fb39a]" />
             </span>
-            ცოცხალი · {date(report.date)} · {report.records} ჩანაწერი
+            ცოცხალი · {date(report.date)}{!empty && ` · ${report.records} ჩანაწერი`}
           </div>
 
           <h2 className="display mt-4 text-[28px] text-concrete-100 sm:text-[36px]">{headline}</h2>
@@ -100,7 +211,7 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
           {empty ? (
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Button variant="flame" onClick={() => go?.('new-record')}><Icon name="plus" /> ჩანაწერის დამატება</Button>
-              <span className="text-sm text-concrete-300">ან მუშამ მისწეროს ბოტს WhatsApp-ში</span>
+              <span className="text-sm text-concrete-500">დღეს 0 ჩანაწერი · მოლოდინშია ცვლის ანგარიში</span>
             </div>
           ) : (
             <p className="mt-3 max-w-xl text-concrete-300">
@@ -111,8 +222,8 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
 
           {worst && worst.impact_gel > 0 && (
             <p className="mt-5 max-w-xl border-l-2 border-flame pl-3 text-sm text-concrete-300">
-              ბოლო {DAYS} დღეში დანაკარგი <b className="num text-white">{gel(week)}</b>, აქედან{' '}
-              <b className="text-white">{worst.label}</b> — <b className="num text-flame">{num((worst.impact_gel / (week || 1)) * 100, 0)}%</b>.
+              ბოლო {DAYS} დღეში დანაკარგი <b className="text-white"><CountUp value={week} format={(v) => gel(Math.round(v))} /></b>, აქედან{' '}
+              <b className="text-white">{worst.label}</b> — <b className="text-flame"><CountUp value={(worst.impact_gel / (week || 1)) * 100} format={(v) => `${num(v, 0)}%`} /></b>.
             </p>
           )}
         </div>
@@ -128,6 +239,8 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
           </div>
         )}
       </div>
+
+      <LineStrip config={config} losses={losses} incidents={incidents} />
 
       {/* action strip */}
       <div className="relative grid grid-cols-1 border-t border-white/10 sm:grid-cols-3">
@@ -263,7 +376,7 @@ function LossesCard({ cid }) {
   const rows = data?.group === group ? data.rows : null
   const total = rows?.reduce((s, r) => s + r.impact_gel, 0) ?? 0
   return (
-    <Panel title={`დანაკარგი · ${DAYS} დღე`} delay={0.1} aside={rows && <span className="gauge text-2xl text-signal">{gel(total)}</span>}>
+    <Panel title={`დანაკარგი · ${DAYS} დღე`} delay={0.1} aside={rows && <span className="gauge text-2xl text-signal"><CountUp value={total} format={(v) => gel(Math.round(v))} /></span>}>
       <div className="-mt-1 mb-5">
         <Switch scroll id="loss" label="დაჯგუფება" options={LOSS_GROUPS} value={group} onChange={setGroup} />
       </div>
@@ -359,6 +472,8 @@ const downtime = (h) => {
 
 export default function Dashboard({ cid, go }) {
   const { data, error } = usePoll(() => load(cid), [cid])
+  const [incidents, setIncidents] = useState([]) // active stops, shared by the red banner and the line cards
+  useEffect(() => setIncidents([]), [cid])
   // Alerts seen on the first load are "old"; anything arriving later is highlighted (stage moment).
   const seen = useRef(null)
   const fresh = useRef(new Map())
@@ -386,8 +501,8 @@ export default function Dashboard({ cid, go }) {
 
   return (
     <div className="grid gap-5 sm:gap-6">
-      <IncidentBanner cid={cid} />
-      <Hero report={report} losses={losses} alerts={alerts} pending={pending} lateOrders={lateOrders} low={low} go={go} />
+      <IncidentBanner cid={cid} onActive={setIncidents} />
+      <Hero config={config} incidents={incidents} report={report} losses={losses} alerts={alerts} pending={pending} lateOrders={lateOrders} low={low} go={go} />
 
       <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
         <TrendCard cid={cid} config={config} />

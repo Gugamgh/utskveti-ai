@@ -10,13 +10,14 @@ export const AI_THINKING = 'utskveta:ai-thinking' // detail: true | false
 export default function useFactoryPulse(cid) {
   const { data } = usePoll(async () => {
     if (!cid) return null
-    const [report, prs, orders, alerts] = await Promise.all([
+    const [report, prs, orders, alerts, stops] = await Promise.all([
       api.dailyReport(cid),
       api.purchaseRequests(cid),
       api.orders(cid).catch(() => null),
       api.alerts(cid, 10),
+      api.activeIncidents(cid).catch(() => []),
     ])
-    return { report, prs, orders, alerts }
+    return { report, prs, orders, alerts, stops }
   }, [cid])
 
   const [happyUntil, setHappyUntil] = useState(0)
@@ -50,6 +51,13 @@ export default function useFactoryPulse(cid) {
     }
   }, [data, cid])
 
+  // how many lines the factory has: read once per factory, for the „ready“ status before the first report
+  const [lines, setLines] = useState(null)
+  useEffect(() => {
+    setLines(null)
+    if (cid) api.config(cid).then((c) => setLines(c.lines.length), () => {})
+  }, [cid])
+
   const [thinking, setThinking] = useState(false)
   const [, tick] = useState(0)
 
@@ -74,12 +82,15 @@ export default function useFactoryPulse(cid) {
 
   let mood = 'calm'
   if (!data) mood = 'calm'
-  else if (records === 0) mood = 'sleep'
+  else if (data.stops?.length) mood = 'critical' // a line is stopped right now
+  else if (records === 0) mood = 'calm' // no report yet is a normal morning, not an empty factory
   else if (todays.some((a) => a.severity === 'critical')) mood = 'critical'
   else if (loss > 0 || todays.length) mood = 'alert'
   if (thinking) mood = 'thinking'
   if (Date.now() < happyUntil) mood = 'happy'
 
   const dismiss = (id) => setToasts((t) => t.filter((x) => x.id !== id))
-  return { mood, pending, late, loss, records, ready: !!data, toasts, dismiss, nudge }
+  const stopped = data?.stops?.[0]
+  const status = stopped ? `${stopped.line_name} გაჩერებულია` : data && records === 0 && mood === 'calm' && lines ? `მზადაა · ${lines} ხაზი აქტიური` : null
+  return { mood, status, pending, late, loss, records, ready: !!data, toasts, dismiss, nudge }
 }

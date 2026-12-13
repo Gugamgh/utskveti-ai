@@ -92,13 +92,13 @@ function Sidebar({ tab, setTab, pulse, companies, cid, setCid, onLogout }) {
             <p className="text-[11px] text-concrete-500">ბეტონა</p>
             <AnimatePresence mode="wait">
               <motion.p
-                key={pulse.mood}
+                key={pulse.status ?? pulse.mood}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 className="text-sm font-semibold leading-snug text-white"
               >
-                {mood.label}
+                {pulse.status ?? mood.label}
               </motion.p>
             </AnimatePresence>
           </div>
@@ -163,7 +163,7 @@ function MobileTop({ pulse, companies, cid, setCid, onLogout }) {
         <Mascot mood={pulse.mood} size={40} nudge={pulse.nudge} />
         <div className="min-w-0 flex-1">
           <Brand small />
-          <p className="truncate text-xs text-concrete-300">{MOODS[pulse.mood].label}</p>
+          <p className="truncate text-xs text-concrete-300">{pulse.status ?? MOODS[pulse.mood].label}</p>
         </div>
         {getPin() && (
           <button onClick={onLogout} aria-label="გასვლა" className="grid h-10 w-10 place-items-center rounded-lg text-concrete-300 hover:bg-white/10">
