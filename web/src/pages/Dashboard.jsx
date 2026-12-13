@@ -91,7 +91,7 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
           ) : (
             <p className="mt-3 max-w-xl text-concrete-300">
               {output && <>დღევანდელი გამოშვება: <b className="num text-white">{output}</b>. </>}
-              {report.downtime_hours > 0 && <>გაჩერება <b className="num text-white">{num(report.downtime_hours)} სთ</b>.</>}
+              {report.downtime_hours > 0 && <>გაჩერება <b className="num text-white">{downtime(report.downtime_hours)}</b>.</>}
             </p>
           )}
 
@@ -293,6 +293,13 @@ function Silo({ s, i }) {
 }
 
 /* ---------- page ---------- */
+
+// under an hour in minutes: a 40-second breakdown is 0,01 h and would read „0 სთ“
+const downtime = (h) => {
+  const min = h * 60
+  if (min < 1) return '<1 წთ'
+  return min < 60 ? `${Math.round(min)} წთ` : `${num(h)} სთ`
+}
 
 export default function Dashboard({ cid, go }) {
   const { data, error } = usePoll(() => load(cid), [cid])
