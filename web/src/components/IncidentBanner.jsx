@@ -63,7 +63,7 @@ function Incident({ inc, now, onResolve, busy }) {
           </div>
           <div>
             <div className="text-xs text-[#ffc9bf]">ზარალი</div>
-            <div className="gauge num text-5xl text-[#ffb08a] sm:text-6xl">{gel(loss)}</div>
+            <div className="gauge num text-5xl text-[#ffb08a] sm:text-6xl">{loss < 1000 ? `${num(loss, 2)} ₾` : gel(loss)}</div>
             {inc.cost_per_hour_gel > 0 && (
               <div className="num text-xs text-[#ffc9bf]">≈ {num(inc.cost_per_hour_gel / 60, 0)} ₾ / წთ</div>
             )}

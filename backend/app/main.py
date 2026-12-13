@@ -23,7 +23,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Uwyveta AI", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Utskveta AI (უწყვეტი AI)", version="0.1.0", lifespan=lifespan)
 
 
 @app.middleware("http")
