@@ -59,7 +59,7 @@ export default function create({ gsap, reduce }) {
   const bridge = box(14.4, 0.3, 3.4, glow(C.flame, 0.0), 0, 0.05, 0);
   bridge.material.transparent = true; bridge.material.opacity = 0;
   group.add(bridge);
-  const bridgeTag = label('უწყვეტი AI', 'tag flame off', [0, 2.6, 0]);
+  const bridgeTag = label('უწყვეტა AI', 'tag flame off', [0, 2.6, 0]);
   group.add(bridgeTag);
 
   const state = { k: 0 };
@@ -73,7 +73,7 @@ export default function create({ gsap, reduce }) {
 
   const html = `
     <div class="quote">„ქარხანაში ორი სამყაროა: <b>საამქრო</b>, სადაც საქმე კეთდება, და <b>ოფისი / ბუღალტერია</b> (1C, FINA, ORIS), სადაც ციფრებს ითვლიან. მათ შორის დღეს სიცარიელეა: ქაღალდის რვეული და Excel.“</div>
-    <p class="lead"><b>უწყვეტი AI</b> სწორედ ამ შუა რგოლს ავსებს. ერთიანი ოპერატიული სივრცე, რომელიც საამქროს რეალურ მუშაობას <b>იმავე წუთს</b> აქცევს ფინანსურ და სასაწყობე ციფრებად.</p>
+    <p class="lead"><b>უწყვეტა AI</b> სწორედ ამ შუა რგოლს ავსებს. ერთიანი ოპერატიული სივრცე, რომელიც საამქროს რეალურ მუშაობას <b>იმავე წუთს</b> აქცევს ფინანსურ და სასაწყობე ციფრებად.</p>
     <ul class="list">
       <li><span class="n red">✕</span><span>ჩვენ <b>არ ვართ ბუღალტერია</b>: 1C / FINA / ORIS რჩება, ჩვენ მათ მზა ფაილს ვაწვდით</span></li>
       <li><span class="n red">✕</span><span>ჩვენ <b>არ ვცვლით დაზგებს</b>: არსებული ხაზები, ახალი აპარატურის გარეშე</span></li>

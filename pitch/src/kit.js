@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from '../vendor/CSS2DRenderer.js';
 
-export const BRAND = 'უწყვეტი AI';
+export const BRAND = 'უწყვეტა AI';
 
 export const C = {
   bg: 0x1a1411,
@@ -124,6 +124,7 @@ export function logo3D() {
 
 // Lucide-style line icons, inlined so the deck works offline
 const ICONS = {
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   split: '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/>',
   chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',

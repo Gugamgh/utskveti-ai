@@ -4,16 +4,16 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from '../vendor/CSS2DRenderer.js';
 import { icon } from './kit.js';
-import s1 from './slides/s1-leak.js';
-import s2 from './slides/s2-gap.js';
-import s3 from './slides/s3-market.js';
-import s4 from './slides/s4-flow.js';
-import s5 from './slides/s5-incident.js';
-import s6 from './slides/s6-filter.js';
-import s7 from './slides/s7-ai.js';
-import s8 from './slides/s8-money.js';
-import s9 from './slides/s9-growth.js';
-import s10 from './slides/s10-pilot.js';
+import intro from './slides/s0-intro.js';
+import leak from './slides/s1-leak.js';
+import gap from './slides/s2-gap.js';
+import flow from './slides/s4-flow.js';
+import incident from './slides/s5-incident.js';
+import filter from './slides/s6-filter.js';
+import ai from './slides/s7-ai.js';
+import money from './slides/s8-money.js';
+import pilot from './slides/s10-pilot.js';
+import team from './slides/s11-team.js';
 
 const gsap = window.gsap;
 const SPACING = 80;
@@ -51,7 +51,7 @@ scene.add(embers());
 
 // ---------- slides ----------
 const ctx = { THREE, scene, gsap, camera, controls, renderer, canvas, reduce };
-const slides = [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10].map((make, i) => {
+const slides = [intro, leak, gap, flow, incident, filter, ai, money, pilot, team].map((make, i) => {
   const s = make({ ...ctx, index: i + 1 });
   s.group.position.x += i * SPACING;
   scene.add(s.group);
@@ -84,11 +84,26 @@ document.getElementById('full').onclick = () => {
 };
 document.getElementById('menu').onclick = () => document.body.classList.toggle('nav-open');
 
+// ---------- collapsible info panel (button or I); the 3D view re-centres on the freed space ----------
+let panelOpen = localStorage.getItem('pitch-panel') !== 'closed';
+function setPanel(open, animate = true) {
+  panelOpen = open;
+  localStorage.setItem('pitch-panel', open ? 'open' : 'closed');
+  document.body.classList.toggle('panel-closed', !open);
+  const b = document.getElementById('info');
+  b.setAttribute('aria-expanded', String(open));
+  b.title = open ? 'ინფოს დაკეცვა (I)' : 'ინფოს გაშლა (I)';
+  resize();
+  if (current >= 0) flyTo(current, animate ? 0.7 : 0.01);
+}
+document.getElementById('info').onclick = () => setPanel(!panelOpen);
+document.getElementById('panel-close').onclick = () => setPanel(false);
+
 // The visible stage is narrower than the window (sidebar + panel), so pull the camera back to keep each scene in frame.
 function viewOf(s) {
   const w = window.innerWidth, h = window.innerHeight;
-  const stage = w >= 1024 ? w - 236 - 430 - 48 : w;
-  const stageH = w >= 1024 ? h : h * 0.54;
+  const stage = w >= 1024 ? w - 236 - (panelOpen ? 430 : 0) - 48 : w;
+  const stageH = w >= 1024 || !panelOpen ? h : h * 0.54;
   const k = w >= 1024 ? Math.min(1.7, Math.max(1, 0.76 * (16 / 9) / (stage / stageH))) : Math.min(3, 1.15 * (16 / 9) / (stage / stageH));
   const tgt = s.origin.clone().add(new THREE.Vector3(...s.view.target));
   const off = new THREE.Vector3(...s.view.pos).sub(new THREE.Vector3(...s.view.target)).multiplyScalar(k);
@@ -151,6 +166,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); slides[current]?.space?.(); flash(); }
   else if (e.key === 'r' || e.key === 'R') flyTo(current, 1.2);
   else if (e.key === 'f' || e.key === 'F') document.getElementById('full').click();
+  else if (e.key === 'i' || e.key === 'I') setPanel(!panelOpen);
   else if (/^[0-9]$/.test(e.key)) go(e.key === '0' ? 9 : +e.key - 1);
 });
 // arrow keys keep changing slides even when a slider has focus
@@ -171,8 +187,8 @@ function resize() {
   camera.aspect = w / h;
   const wide = w >= 1024;
   const L = wide ? document.getElementById('sidebar').getBoundingClientRect().right : 0;
-  const R = wide ? w - document.getElementById('panel').getBoundingClientRect().left : 0;
-  const shiftY = wide ? 0 : h * 0.2; // small screens: the panel is a bottom sheet, lift the scene
+  const R = wide && panelOpen ? document.getElementById('panel').offsetWidth + 12 : 0;
+  const shiftY = wide || !panelOpen ? 0 : h * 0.2; // small screens: the panel is a bottom sheet, lift the scene
   camera.setViewOffset(w, h, (R - L) / 2, shiftY, w, h);
   camera.updateProjectionMatrix();
 }
@@ -214,6 +230,7 @@ function snapshots() {
 const start = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
 slides.forEach((s) => s.update?.(0, 0, true));
 snapshots();
+setPanel(panelOpen, false);
 go(start);
 frame();
 document.getElementById('loading')?.remove();
