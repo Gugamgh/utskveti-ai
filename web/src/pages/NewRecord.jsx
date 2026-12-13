@@ -257,12 +257,14 @@ export default function NewRecord({ cid }) {
 
       {saveError && <p className="rounded-xl bg-red-100 p-3 text-red-800">{saveError}</p>}
 
-      <div className="sticky bottom-20 z-10 flex flex-wrap gap-3 lg:bottom-4">
+      {/* a solid bar of its own at the bottom of the form, so it never sits on top of a field */}
+      <div className="sticky bottom-[84px] z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-concrete-900 p-2 shadow-[0_-8px_24px_-12px_rgb(26_20_17/0.45)] sm:px-4 sm:py-3 lg:bottom-4">
+        <span className="hidden text-sm text-concrete-300 sm:inline">{warnings?.length ? 'შეამოწმეთ მონიშნული ველები.' : 'შენახვამდე სისტემა ციფრებს შეამოწმებს.'}</span>
         <motion.button
           whileTap={{ scale: 0.97 }}
           type="submit"
           disabled={busy}
-          className={`min-h-12 rounded-xl px-6 font-semibold shadow-lg disabled:opacity-60 ${warnings?.length ? 'bg-hat text-concrete-900' : 'bg-flame text-concrete-900'}`}
+          className={`min-h-12 w-full rounded-xl px-6 font-semibold disabled:opacity-60 sm:w-auto ${warnings?.length ? 'bg-hat text-concrete-900' : 'bg-flame text-concrete-900'}`}
         >
           {busy ? 'მოწმდება…' : warnings?.length ? 'დიახ, სწორია — შენახვა' : 'შენახვა'}
         </motion.button>

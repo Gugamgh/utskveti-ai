@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, gel, num } from '../api.js'
 import usePoll from '../usePoll.js'
 import Icon from './Icon.jsx'
@@ -37,13 +37,15 @@ function Incident({ inc, now, onResolve, busy }) {
     >
       <motion.div
         className="pointer-events-none absolute inset-0 bg-[#e0312a]"
-        animate={reduce ? undefined : { opacity: [0.0, 0.28, 0.0] }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+        animate={reduce ? undefined : { opacity: [0.0, 0.18, 0.0] }}
+        transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
       />
-      <div className="relative grid items-center gap-4 p-5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:p-6">
+      {/* the line is stopped: hazard tape crawls along the top edge until it runs again */}
+      <div className="stripes-crawl absolute inset-x-0 top-0 h-2.5" aria-hidden="true" />
+      <div className="relative grid items-center gap-4 p-5 pt-7 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:p-6 sm:pt-8">
         <Mascot mood="critical" size={84} className="hidden sm:block" />
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold uppercase tracking-wide text-[#ffc9bf]">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#ffc9bf]">
             <span className="relative flex h-2.5 w-2.5">
               <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-white" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
@@ -56,12 +58,12 @@ function Incident({ inc, now, onResolve, busy }) {
         </div>
         <div className="grid grid-cols-2 gap-5 sm:text-right">
           <div>
-            <div className="text-xs uppercase tracking-wide text-[#ffc9bf]">გაჩერებულია</div>
-            <div className="gauge num text-4xl sm:text-5xl">{clock(ms)}</div>
+            <div className="text-xs text-[#ffc9bf]">გაჩერებულია</div>
+            <div className="gauge num text-5xl sm:text-6xl">{clock(ms)}</div>
           </div>
           <div>
-            <div className="text-xs uppercase tracking-wide text-[#ffc9bf]">ზარალი</div>
-            <div className="gauge num text-4xl text-[#ffb08a] sm:text-5xl">{gel(loss)}</div>
+            <div className="text-xs text-[#ffc9bf]">ზარალი</div>
+            <div className="gauge num text-5xl text-[#ffb08a] sm:text-6xl">{gel(loss)}</div>
             {inc.cost_per_hour_gel > 0 && (
               <div className="num text-xs text-[#ffc9bf]">≈ {num(inc.cost_per_hour_gel / 60, 0)} ₾ / წთ</div>
             )}
@@ -83,6 +85,32 @@ function Incident({ inc, now, onResolve, busy }) {
   )
 }
 
+// „ჩაირთო“: the red banner folds into a short green line with the final minutes and ₾, then leaves
+function Resolved({ inc }) {
+  const reduce = useReducedMotion()
+  // same rounding as the backend's „ჩაირთო“ alert, so the banner and the alert never disagree
+  const sec = inc.resolved_at ? Math.round((new Date(inc.resolved_at) - new Date(inc.started_at)) / 1000) : Math.round(inc.duration_min * 60)
+  const dur = sec < 60 ? `${sec} წმ` : `${Math.round(sec / 60)} წთ`
+  return (
+    <motion.section
+      layout={!reduce}
+      initial={reduce ? false : { opacity: 0, scaleY: 0.6 }}
+      animate={{ opacity: 1, scaleY: 1 }}
+      exit={{ opacity: 0, height: 0, marginTop: 0, marginBottom: 0 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+      className="flex origin-top flex-wrap items-center gap-x-4 gap-y-1 overflow-hidden rounded-[20px] bg-[#1f6b33] px-5 py-3.5 text-white"
+      role="status"
+    >
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15"><Icon name="approvals" size={18} strokeWidth={2.4} /></span>
+      <span className="display text-xl">ჩაირთო · {inc.line_name}</span>
+      <span className="gauge num text-2xl text-[#c9f0d2]">{dur}</span>
+      {inc.loss_gel > 0 && <span className="gauge num text-2xl text-[#ffd0b8]">{num(inc.loss_gel, 2)} ₾</span>}
+    </motion.section>
+  )
+}
+
+const RESOLVED_MS = 6000
+
 export default function IncidentBanner({ cid, onChange }) {
   const { data, refresh } = usePoll(() => api.activeIncidents(cid).catch(() => []), [cid], POLL_MS)
   const [now, setNow] = useState(Date.now())
@@ -94,6 +122,27 @@ export default function IncidentBanner({ cid, onChange }) {
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [active.length])
+
+  // an incident that leaves the active list (here or by „ჩაირთო“ in WhatsApp) shows its final numbers briefly
+  const [done, setDone] = useState([])
+  const last = useRef([])
+  const showDone = (inc) => {
+    setDone((d) => [...d.filter((x) => x.id !== inc.id), inc])
+    setTimeout(() => setDone((d) => d.filter((x) => x.id !== inc.id)), RESOLVED_MS)
+  }
+  useEffect(() => {
+    if (!data) return
+    const gone = last.current.filter((o) => !data.some((n) => n.id === o.id))
+    last.current = data
+    if (!gone.length) return
+    api.incidents(cid, 10).then((rows) => {
+      for (const g of gone) {
+        const inc = rows.find((r) => r.id === g.id && r.status === 'resolved')
+        if (inc) showDone(inc)
+      }
+    }).catch(() => {})
+  }, [data, cid])
+  useEffect(() => { last.current = []; setDone([]) }, [cid])
 
   const resolve = async (id) => {
     setBusy(id)
@@ -110,6 +159,9 @@ export default function IncidentBanner({ cid, onChange }) {
     <AnimatePresence initial={false}>
       {active.map((inc) => (
         <Incident key={inc.id} inc={inc} now={now} busy={busy === inc.id} onResolve={resolve} />
+      ))}
+      {done.filter((d) => !active.some((a) => a.id === d.id)).map((inc) => (
+        <Resolved key={`done-${inc.id}`} inc={inc} />
       ))}
     </AnimatePresence>
   )

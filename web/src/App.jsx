@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, getPin, gel, PIN_REQUIRED, setPin } from './api.js'
 import Icon from './components/Icon.jsx'
 import Mascot, { MascotOutfit, MOODS, outfitFor } from './components/Mascot.jsx'
@@ -34,18 +34,39 @@ function Brand({ small }) {
   )
 }
 
+// A count that went up rings once (a new purchase request waits); no ring on first paint or when it drops.
 function Badge({ n, tone = 'flame' }) {
+  const reduce = useReducedMotion()
+  const prev = useRef(n)
+  const [ring, setRing] = useState(0)
+  useEffect(() => {
+    if (n > (prev.current ?? 0)) setRing((r) => r + 1)
+    prev.current = n
+  }, [n])
   if (!n) return null
+  const bg = tone === 'flame' ? 'bg-flame' : 'bg-red-500'
   return (
-    <motion.span
-      key={n}
-      initial={{ scale: 0.4 }}
-      animate={{ scale: 1 }}
-      transition={{ type: 'spring', stiffness: 500, damping: 18 }}
-      className={`num grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold leading-none ${tone === 'flame' ? 'bg-flame text-concrete-900' : 'bg-red-500 text-white'}`}
-    >
-      {n}
-    </motion.span>
+    <span className="relative grid">
+      {ring > 0 && !reduce && (
+        <motion.span
+          key={`ring-${ring}`}
+          className={`absolute inset-0 rounded-full ${bg}`}
+          initial={{ scale: 1, opacity: 0.7 }}
+          animate={{ scale: 2.6, opacity: 0 }}
+          transition={{ duration: 0.9, ease: 'easeOut' }}
+          aria-hidden="true"
+        />
+      )}
+      <motion.span
+        key={`n-${n}`}
+        initial={reduce ? false : { scale: 0.4 }}
+        animate={{ scale: 1 }}
+        transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+        className={`num relative grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold leading-none ${bg} ${tone === 'flame' ? 'text-concrete-900' : 'text-white'}`}
+      >
+        {n}
+      </motion.span>
+    </span>
   )
 }
 
@@ -144,20 +165,23 @@ function MobileTop({ pulse, companies, cid, setCid, onLogout }) {
           <Brand small />
           <p className="truncate text-xs text-concrete-300">{MOODS[pulse.mood].label}</p>
         </div>
-        <select
-          id="company-m"
-          aria-label="ქარხანა"
-          className="h-10 max-w-36 rounded-lg border-0 bg-white/10 px-2 text-sm text-white [&>option]:text-concrete-900"
-          value={cid ?? ''}
-          onChange={(e) => setCid(e.target.value)}
-        >
-          {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
         {getPin() && (
           <button onClick={onLogout} aria-label="გასვლა" className="grid h-10 w-10 place-items-center rounded-lg text-concrete-300 hover:bg-white/10">
             <Icon name="logout" size={18} />
           </button>
         )}
+      </div>
+      {/* factory picker gets the full width: „დემო კვების საწარმო“ must not be clipped */}
+      <div className="px-4 pb-2.5">
+        <select
+          id="company-m"
+          aria-label="ქარხანა"
+          className="h-10 w-full rounded-lg border-0 bg-white/10 px-3 text-sm text-white [&>option]:text-concrete-900"
+          value={cid ?? ''}
+          onChange={(e) => setCid(e.target.value)}
+        >
+          {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
       </div>
     </header>
   )
