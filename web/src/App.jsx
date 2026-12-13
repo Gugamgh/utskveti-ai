@@ -25,7 +25,7 @@ const TABS = [
 function Brand({ small }) {
   return (
     <div className={`display text-white ${small ? 'text-lg' : 'text-xl'}`}>
-      უწყვეტი <span className="text-flame">AI</span>
+      უწყვეტა <span className="text-flame">AI</span>
     </div>
   )
 }

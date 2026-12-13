@@ -98,7 +98,7 @@ export default function WhatsAppDemo({ className = '' }) {
           <div className="flex items-center gap-2 bg-[#075e54] px-3 pb-2 pt-5 text-white">
             <div className="grid h-7 w-7 place-items-center rounded-full bg-hat text-[11px] font-bold text-concrete-900">U</div>
             <div className="min-w-0 leading-tight">
-              <div className="text-[13px] font-semibold">უწყვეტი AI ბოტი</div>
+              <div className="text-[13px] font-semibold">უწყვეტა AI ბოტი</div>
               <div className="text-[10px] text-white/70">{typing ? 'წერს…' : 'ონლაინ'}</div>
             </div>
           </div>
