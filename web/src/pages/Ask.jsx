@@ -127,7 +127,7 @@ export default function Ask({ cid }) {
       const r = await api.ask(cid, q)
       entry = { q, a: r.answer, tools: r.tool_calls ?? [] }
     } catch (e) {
-      entry = { q, error: e.status === 503 ? 'AI ახლა მიუწვდომელია (დღიური ლიმიტი ან გასაღები). ციფრები მიმოხილვაზე მაინც ჩანს.' : `შეცდომა: ${e.message}` }
+      entry = { q, error: e.status === 503 ? 'AI ახლა მიუწვდომელია (ამოიწურა დღიური ლიმიტი ან არ არის API გასაღები). ციფრები მიმოხილვის გვერდზე მაინც ჩანს.' : `შეცდომა: ${e.message}` }
     } finally {
       setChat((c) => [...c.slice(0, -1), entry])
       setBusy(false)
@@ -144,7 +144,7 @@ export default function Ask({ cid }) {
           <Mascot mood="calm" size={96} />
           <div className="min-w-0">
             <p className="display text-2xl">გამარჯობა! მე ბეტონა ვარ.</p>
-            <p className="mt-1 text-concrete-500">მკითხეთ დანაკარგზე, გაჩერებებზე, საწყობზე ან შეკვეთებზე. აი რამდენიმე მაგალითი:</p>
+            <p className="mt-1 text-concrete-500">მკითხეთ დანაკარგის, გაჩერებების, საწყობის ან შეკვეთების შესახებ. აი რამდენიმე მაგალითი:</p>
           </div>
         </div>
       )}
@@ -169,10 +169,11 @@ export default function Ask({ cid }) {
               ) : (
                 <div className="flex items-end gap-2">
                   <Mascot mood="thinking" size={40} />
-                  <div className="panel flex gap-1.5 rounded-2xl rounded-bl-md px-4 py-4" aria-label="ვფიქრობ…">
+                  <div className="panel flex items-center gap-1.5 rounded-2xl rounded-bl-md px-4 py-3" role="status">
+                    <span className="mr-1.5 text-sm text-concrete-500">ბეტონა ამოწმებს ბაზას</span>
                     {[0, 1, 2].map((d) => (
-                      <motion.span key={d} className="h-2 w-2 rounded-full bg-concrete-500"
-                        animate={reduce ? undefined : { y: [0, -5, 0] }} transition={{ duration: 0.8, repeat: Infinity, delay: d * 0.15 }} />
+                      <motion.span key={d} className="h-1.5 w-1.5 rounded-full bg-concrete-500"
+                        animate={reduce ? undefined : { y: [0, -4, 0] }} transition={{ duration: 0.8, repeat: Infinity, delay: d * 0.15 }} />
                     ))}
                   </div>
                 </div>

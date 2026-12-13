@@ -10,11 +10,11 @@ import Mascot from './Mascot.jsx'
 
 const POLL_MS = 3000
 
-function elapsedMs(startedAt, now) {
+export function elapsedMs(startedAt, now) {
   return Math.max(0, now - new Date(startedAt).getTime())
 }
 
-function clock(ms) {
+export function clock(ms) {
   const s = Math.floor(ms / 1000)
   const h = Math.floor(s / 3600)
   const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0')
@@ -71,7 +71,7 @@ function Incident({ inc, now, onResolve, busy }) {
         </div>
       </div>
       <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-white/15 px-5 py-3 sm:px-6">
-        <span className="text-sm text-[#ffd9d2]">ხაზი რომ ჩაირთვება, მუშა წერს „ჩაირთო“ — ან დააჭირეთ აქ.</span>
+        <span className="text-sm text-[#ffd9d2]">როცა ხაზი ჩაირთვება, მუშა წერს „ჩაირთო“ — ან დააჭირეთ აქ.</span>
         <motion.button
           whileTap={{ scale: 0.97 }}
           disabled={busy}
@@ -111,11 +111,12 @@ function Resolved({ inc }) {
 
 const RESOLVED_MS = 6000
 
-export default function IncidentBanner({ cid, onChange }) {
+export default function IncidentBanner({ cid, onChange, onActive }) {
   const { data, refresh } = usePoll(() => api.activeIncidents(cid).catch(() => []), [cid], POLL_MS)
   const [now, setNow] = useState(Date.now())
   const [busy, setBusy] = useState(null)
   const active = data ?? []
+  useEffect(() => { if (data) onActive?.(data) }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!active.length) return undefined

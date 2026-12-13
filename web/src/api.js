@@ -87,7 +87,7 @@ export const api = {
   ask: (cid, question) => call('POST', `${c(cid)}/ask`, { question }),
   // incidents („ავარია“ / „ჩაირთო“): {id, line, line_name, reason, started_at, duration_min, cost_per_hour_gel, loss_gel, …}
   activeIncidents: (cid) => call('GET', `${c(cid)}/incidents/active`),
-  openIncident: (cid, line, reason) => call('POST', `${c(cid)}/incidents`, { line, reason, reported_by: 'ვები' }),
+  openIncident: (cid, line, reason) => call('POST', `${c(cid)}/incidents`, { line, reason, reported_by: 'ვებ-პანელი' }),
   incidents: (cid, limit = 10) => call('GET', `${c(cid)}/incidents?limit=${limit}`),
   resolveIncident: (cid, id) => call('POST', `${c(cid)}/incidents/${id}/resolve`),
   onboardingDraft: (description, company_id, name) =>

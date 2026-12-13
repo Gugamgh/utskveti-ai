@@ -14,6 +14,21 @@ export function PageHead({ title, sub, children }) {
   )
 }
 
+// The anti-fraud checks the backend runs on every confirmed record: raw materials in vs product + scrap out
+// (tolerance from the factory config) and the report vs a meter reading (alert above 3 %, backend/app/api.py).
+export function VerifiedPill({ config, dark = false }) {
+  const tol = config?.mass_balance?.tolerance_pct
+  const parts = [tol != null && `მასის ბალანსი ±${String(tol).replace('.', ',')}%`, 'მრიცხველთან შედარება'].filter(Boolean)
+  return (
+    <span
+      title="ყოველი დადასტურებული ჩანაწერი მოწმდება: ნედლეული ↔ პროდუქცია + წუნი და ანგარიში ↔ მრიცხველი"
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${dark ? 'bg-[#2fb39a]/15 text-[#7fd6c4] ring-1 ring-[#2fb39a]/30' : 'bg-[#d8f0dc] text-[#1f6b33] ring-1 ring-[#1f6b33]/20'}`}
+    >
+      <span aria-hidden="true">✓</span> {parts.join(' · ')}
+    </span>
+  )
+}
+
 export function Panel({ title, aside, children, className = '', delay = 0 }) {
   const reduce = useReducedMotion()
   return (
