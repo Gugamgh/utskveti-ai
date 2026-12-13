@@ -36,7 +36,7 @@ def _factory_summary(cfg) -> str:
 def bind_tools(conn, cfg, analytics: dict[str, Callable]) -> list[Callable]:
     """Wrap the backend's analytics registry as plain typed functions Gemini can call."""
 
-    def losses_by(group_by: str = "line", days: int = 7) -> list:
+    def losses_by(group_by: str = "line", days: int = 14) -> list:
         """ნორმიდან გადახრით დაკარგული თანხა (₾). group_by: line | product | shift | metric | date. days: ბოლო რამდენი დღე."""
         return analytics["losses_by"](conn, cfg, group_by=group_by, days=days)
 
@@ -44,7 +44,7 @@ def bind_tools(conn, cfg, analytics: dict[str, Callable]) -> list[Callable]:
         """მეტრიკის დღიური საშუალო და ნორმა. metric: მეტრიკის id. line: დანადგარის id ან ცარიელი ყველასთვის."""
         return analytics["metric_trend"](conn, cfg, metric=metric, days=days, line=line or None)
 
-    def downtime_reasons(days: int = 7) -> list:
+    def downtime_reasons(days: int = 14) -> list:
         """გაჩერების საათები მიზეზების მიხედვით ბოლო `days` დღეში."""
         return analytics["downtime_reasons"](conn, cfg, days=days)
 
