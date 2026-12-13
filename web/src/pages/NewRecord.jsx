@@ -54,12 +54,25 @@ function Field({ f, config, value, onChange, error, warning }) {
         )}
       </div>
     )
-  } else {
+  } else if (f.key === 'note') {
     input = <textarea id={id} rows={2} className={base} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+  } else {
+    // short text (batch code etc.): one line, same height as the other inputs
+    input = (
+      <input
+        id={id}
+        type="text"
+        className={base}
+        autoComplete="off"
+        placeholder={f.key === 'batch' ? 'მაგ. 1312-2E' : undefined}
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    )
   }
 
   return (
-    <div className={f.type === 'text' ? 'sm:col-span-2' : ''}>
+    <div className={f.key === 'note' ? 'sm:col-span-2' : ''}>
       <label htmlFor={id} className="mb-1 block text-sm font-medium">
         {f.label}
         {isRequired(f) && <span className="text-signal"> *</span>}
