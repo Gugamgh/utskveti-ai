@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../api.js'
+import { api, date, gel, num } from '../api.js'
 import Icon from '../components/Icon.jsx'
 import Mascot from '../components/Mascot.jsx'
 import { PageHead } from '../components/ui.jsx'
@@ -22,6 +22,87 @@ const TOOL = {
   stock_status: 'საწყობი',
   daily_summary: 'დღის შეჯამება',
   orders_status: 'შეკვეთები',
+}
+
+// The answer appears sentence by sentence, as if read out.
+function Sentences({ text }) {
+  const reduce = useReducedMotion()
+  const parts = text.split(/(?<=[.!?…])\s+/)
+  return (
+    <p className="whitespace-pre-wrap leading-relaxed">
+      {parts.map((t, i) => (
+        <motion.span key={i} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay: reduce ? 0 : i * 0.28 }}>
+          {t}{i < parts.length - 1 ? ' ' : ''}
+        </motion.span>
+      ))}
+    </p>
+  )
+}
+
+// Rows for the small table behind a chip: the same analysis, called again with the AI's arguments.
+function rowsFor(name, data) {
+  const list = Array.isArray(data) ? data : []
+  switch (name) {
+    case 'losses_by': return list.map((r) => [r.label, gel(r.impact_gel), `${r.count}`])
+    case 'downtime_reasons': return list.map((r) => [r.reason, `${num(r.hours)} სთ`, `${r.count}-ჯერ`])
+    case 'stock_status': return list.map((r) => [r.name, `${num(r.qty, 0)} ${r.unit}`, `ზღვარი ${num(r.stock_min, 0)}`])
+    case 'orders_status': return list.map((r) => [r.customer, `${num(r.progress_pct, 0)}%`, date(r.due_date)])
+    case 'metric_trend': return (data?.points ?? []).slice(-7).map((p) => [date(p.date), num(p.value, 2), data.unit ?? ''])
+    case 'daily_summary': return data ? [
+      ...data.output.map((o) => [o.product, `${num(o.qty, 0)} ${o.unit}`, '']),
+      ['დანაკარგი', gel(data.impact_gel_total), ''],
+      ['გაჩერება', `${num(data.downtime_hours, 2)} სთ`, ''],
+    ] : []
+    default: return []
+  }
+}
+
+function ToolChip({ cid, t }) {
+  const reduce = useReducedMotion()
+  const [open, setOpen] = useState(false)
+  const [data, setData] = useState(null)
+  const [err, setErr] = useState(null)
+  const toggle = async () => {
+    setOpen((o) => !o)
+    if (data || err) return
+    const args = Object.fromEntries(Object.entries(t.args ?? {}).filter(([, v]) => v !== '' && v != null))
+    try { setData(await api.analytics(cid, t.name, args)) } catch (e) { setErr(e.message) }
+  }
+  const rows = data ? rowsFor(t.name, data) : []
+  return (
+    <div className="basis-full">
+      <button type="button" onClick={toggle} aria-expanded={open}
+        className="inline-flex items-center gap-1 rounded-full bg-teal-soft px-2.5 py-0.5 text-xs text-teal hover:brightness-95">
+        <Icon name="dashboard" size={13} /> {TOOL[t.name] ?? t.name}
+        <Icon name="arrowDown" size={12} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={reduce ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25 }} className="overflow-hidden">
+            <div className="mt-2 rounded-xl bg-concrete-100 p-3 text-sm">
+              {err ? <p className="text-red-700">{err}</p> : !data ? <p className="text-concrete-500">იტვირთება…</p> : rows.length === 0 ? (
+                <p className="text-concrete-500">მონაცემი არ არის.</p>
+              ) : (
+                <table className="w-full">
+                  <tbody>
+                    {rows.map((r, i) => (
+                      <tr key={i} className="border-t border-concrete-200 first:border-0">
+                        <td className="py-1 pr-3">{r[0]}</td>
+                        <td className="gauge num py-1 text-right text-base">{r[1]}</td>
+                        <td className="num py-1 pl-3 text-right text-xs text-concrete-500">{r[2]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p className="mt-2 text-xs text-concrete-500">ციფრები მონაცემთა ბაზიდან — AI-მ მხოლოდ ეს ანალიზი აირჩია.</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
 }
 
 export default function Ask({ cid }) {
@@ -77,14 +158,10 @@ export default function Ask({ cid }) {
                 <div className="flex max-w-[92%] items-end gap-2">
                   <Mascot mood={m.error ? 'alert' : 'calm'} size={40} />
                   <div className={`min-w-0 rounded-2xl rounded-bl-md px-4 py-3 ${m.error ? 'bg-[#ffe2d3] text-concrete-900' : 'panel'}`}>
-                    <p className="whitespace-pre-wrap leading-relaxed">{m.a ?? m.error}</p>
+                    {m.a ? <Sentences text={m.a} /> : <p className="whitespace-pre-wrap leading-relaxed">{m.error}</p>}
                     {m.tools?.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        {m.tools.map((t, k) => (
-                          <span key={k} className="inline-flex items-center gap-1 rounded-full bg-teal-soft px-2.5 py-0.5 text-xs text-teal">
-                            <Icon name="dashboard" size={13} /> {TOOL[t.name] ?? t.name}
-                          </span>
-                        ))}
+                        {m.tools.map((t, k) => <ToolChip key={k} cid={cid} t={t} />)}
                       </div>
                     )}
                   </div>

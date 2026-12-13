@@ -51,9 +51,13 @@ function Assembling() {
   )
 }
 
+// cards of „აი რა გავიგე“ appear one after another, like parts being laid out
+const STAGGER = { hidden: {}, show: { transition: { staggerChildren: 0.09 } } }
+const ITEM = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } } }
+
 function Card({ title, count, children, onAdd, addLabel }) {
   return (
-    <section className="min-w-0 panel p-4 sm:p-5">
+    <motion.section variants={ITEM} className="min-w-0 panel p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="display text-xl">{title}{count != null && <span className="ml-1 font-normal text-concrete-500">({count})</span>}</h3>
         {onAdd && (
@@ -61,7 +65,7 @@ function Card({ title, count, children, onAdd, addLabel }) {
         )}
       </div>
       {children}
-    </section>
+    </motion.section>
   )
 }
 
@@ -113,9 +117,10 @@ function Review({ cfg, setCfg }) {
   const readable = (formula) =>
     formula.replace(/[a-z_][a-z0-9_]*/gi, (k) => (fieldLabel[k] ? `[${fieldLabel[k]}]` : k)).replace(/\*/g, '×').replace(/\//g, '÷')
 
+  const reduce = useReducedMotion()
   return (
-    <div className="grid gap-4">
-      <section className="grid gap-3 panel p-4 sm:p-5 sm:grid-cols-2">
+    <motion.div className="grid gap-4" variants={STAGGER} initial={reduce ? false : 'hidden'} animate="show">
+      <motion.section variants={ITEM} className="grid gap-3 panel p-4 sm:p-5 sm:grid-cols-2">
         <label className="grid gap-1 text-sm">
           ქარხნის სახელი
           <input className={input} value={cfg.name ?? ''} onChange={(e) => setTop('name', e.target.value)} />
@@ -125,9 +130,9 @@ function Review({ cfg, setCfg }) {
           <input className={input} value={cfg.industry ?? ''} onChange={(e) => setTop('industry', e.target.value)} />
         </label>
         <p className="text-xs text-concrete-500 sm:col-span-2">id: <span className="font-mono">{cfg.id}</span> · ვალუტა: {cfg.currency ?? 'GEL'}</p>
-      </section>
+      </motion.section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <motion.div className="grid gap-4 lg:grid-cols-2" variants={STAGGER}>
         <Card title="ხაზები / დანადგარები" count={cfg.lines.length} addLabel="ხაზი"
           onAdd={() => setTop('lines', [...cfg.lines, { id: nextId(cfg.lines, 'line'), name: '', aliases: [] }])}>
           <ul className="grid gap-2">
@@ -177,7 +182,7 @@ function Review({ cfg, setCfg }) {
         <Card title="გაჩერების მიზეზები" count={cfg.downtime_reasons.length}>
           <ReasonChips reasons={cfg.downtime_reasons} onChange={(r) => setTop('downtime_reasons', r)} />
         </Card>
-      </div>
+      </motion.div>
 
       <Card title="მასალები და მარაგი" count={cfg.materials.length}>
         <ul className="grid gap-3">
@@ -258,7 +263,7 @@ function Review({ cfg, setCfg }) {
           </p>
         )}
       </Card>
-    </div>
+    </motion.div>
   )
 }
 
@@ -345,7 +350,7 @@ export default function Onboarding({ onCompanySaved }) {
     setError(null)
     try {
       const cfg = await api.config(template)
-      open({ ...cfg, id: companyId, name: `${cfg.name} (ასლი)` }, true, [], 'template')
+      open({ ...cfg, id: makeId(cfg.name, companies), name: `${cfg.name} (ასლი)` }, true, [], 'template')
     } catch (e) {
       setError(e.message)
     }
