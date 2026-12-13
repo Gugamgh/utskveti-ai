@@ -86,7 +86,7 @@ export default function create({ gsap, reduce }) {
     title: 'საამქროსა და ბუღალტერიას შორის დღეს მხოლოდ ქაღალდია',
     view: { pos: [0, 13, 34], target: [0, 3, 0] },
     html,
-    enter() { build(false); setTimeout(() => build(true), reduce ? 0 : 1600); },
+    enter() { build(false); }, // the bridge appears only when the presenter presses Space
     spaceLabel: 'ხიდის აშენება',
     space() { build(!built); },
     leave() {},

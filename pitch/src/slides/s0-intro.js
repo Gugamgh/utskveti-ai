@@ -38,8 +38,8 @@ export default function create({ gsap, reduce }) {
   pool.position.y = 0.03;
   group.add(pool);
 
-  const title = label('უწყვეტა <span style="color:#f36d21">AI</span>', 'title3d intro', [0, 1.9, 1]);
-  const tag = label('საამქროდან დირექტორამდე, უწყვეტად', 'tag flame', [0, 0.5, 1]);
+  const title = label('უწყვეტა <span style="color:#f36d21">AI</span>', 'title3d intro', [0, 2.5, 1]);
+  const tag = label('საამქროდან დირექტორამდე, უწყვეტად', 'tag flame', [0, -0.2, 1]);
   group.add(title, tag);
 
   const st = { t: 1, rings: 1 };
