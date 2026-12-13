@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>უწყვეტი AI · პიჩი · HACKTORY 2026</title>
+  <title>უწყვეტა AI · პიჩი · HACKTORY 2026</title>
   <meta name="author" content="Team 8DEX">
-  <meta name="description" content="უწყვეტი AI: ქართული ქარხნების ციფრული ოპერატიული სივრცე. ინტერაქტიული 3D პრეზენტაცია.">
+  <meta name="description" content="უწყვეტა AI: ქართული ქარხნების ციფრული ოპერატიული სივრცე. ინტერაქტიული 3D პრეზენტაცია.">
   <meta name="theme-color" content="#1a1411">
   <link rel="icon" href="assets/logo.png">
   <link rel="stylesheet" href="assets/styles.css">
@@ -22,7 +22,7 @@
     <div class="brand">
       <img src="assets/logo.png" alt="" width="40" height="40">
       <div>
-        <div class="brand-name">უწყვეტი <span>AI</span></div>
+        <div class="brand-name">უწყვეტა <span>AI</span></div>
         <div class="brand-sub">Team 8DEX · HACKTORY 2026</div>
       </div>
     </div>
@@ -30,7 +30,7 @@
     <div class="keys">
       <div><span class="kbd">←</span><span class="kbd">→</span> სლაიდი</div>
       <div><span class="kbd">Space</span> ანიმაცია</div>
-      <div><span class="kbd">R</span> ხედი · <span class="kbd">F</span> სრული ეკრანი</div>
+      <div><span class="kbd">I</span> ინფო · <span class="kbd">R</span> ხედი · <span class="kbd">F</span> ეკრანი</div>
       <div class="muted">გადაატარეთ მაუსი სცენის დასატრიალებლად</div>
     </div>
   </aside>
@@ -48,11 +48,13 @@
     <div class="glass bar">
       <button id="play" class="btn-play" title="Space"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg><span id="play-label">ანიმაცია</span><span class="kbd">Space</span></button>
       <button id="reset" class="icon-btn" aria-label="ხედის აღდგენა" title="ხედის აღდგენა (R)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <button id="info" class="icon-btn" aria-controls="panel" aria-expanded="true" aria-label="ინფო პანელი"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg></button>
       <button id="full" class="icon-btn" aria-label="სრული ეკრანი" title="სრული ეკრანი (F)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
     </div>
   </header>
 
   <section id="panel" class="glass">
+    <button id="panel-close" class="icon-btn" aria-label="ინფოს დაკეცვა" title="დაკეცვა (I)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
     <div id="panel-body"></div>
   </section>
 
