@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Area, ComposedChart, CartesianGrid, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, date, gel, num } from '../api.js'
 import AlertList from '../components/AlertList.jsx'
@@ -31,7 +31,7 @@ const LOSS_GROUPS = [
   { id: 'line', label: 'ხაზი' },
   { id: 'shift', label: 'ცვლა' },
   { id: 'product', label: 'პროდუქტი' },
-  { id: 'metric', label: 'მაჩვენებელი' },
+  { id: 'metric', label: 'ნორმა' },
 ]
 
 /* ---------- hero: the finding of the day, set large ---------- */
@@ -45,6 +45,14 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
   const critical = alerts.some((a) => a.severity === 'critical' && a.created_at?.slice(0, 10) === report.date)
   const mood = empty ? 'sleep' : critical ? 'critical' : loss > 0 ? 'alert' : 'calm'
   const output = report.output.map((o) => `${num(o.qty, 0)} ${o.unit}`).join(' · ')
+
+  // the day's loss grew while the director watches: one kick of the number, the mascot jolts
+  const prevLoss = useRef(loss)
+  const [kick, setKick] = useState(0)
+  useEffect(() => {
+    if (loss > prevLoss.current + 0.5) setKick((k) => k + 1)
+    prevLoss.current = loss
+  }, [loss])
 
   const headline = empty
     ? 'დღეს ჯერ ჩანაწერი არ შემოსულა'
@@ -78,9 +86,15 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
           <h2 className="display mt-4 text-[28px] text-concrete-100 sm:text-[36px]">{headline}</h2>
 
           {!empty && (
-            <div className={`gauge mt-2 text-[72px] sm:text-[104px] ${loss > 0 ? 'text-flame' : 'text-[#7fd6c4]'}`}>
+            <motion.div
+              key={kick}
+              className={`gauge mt-2 origin-left text-[72px] sm:text-[104px] ${loss > 0 ? 'text-flame' : 'text-[#7fd6c4]'}`}
+              initial={false}
+              animate={kick && !reduce ? { scale: [1, 1.07, 1], textShadow: ['0 0 0 rgb(255 106 43 / 0)', '0 0 28px rgb(255 106 43 / 0.55)', '0 0 0 rgb(255 106 43 / 0)'] } : undefined}
+              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+            >
               <CountUp value={loss} format={(v) => gel(Math.round(v))} />
-            </div>
+            </motion.div>
           )}
 
           {empty ? (
@@ -110,7 +124,7 @@ function Hero({ report, losses, alerts, pending, lateOrders, low, go }) {
           </div>
         ) : (
           <div className="hidden justify-self-center md:block">
-            <Mascot mood={mood} size={190} />
+            <Mascot mood={mood} size={190} nudge={kick} />
           </div>
         )}
       </div>
@@ -178,10 +192,17 @@ function TrendCard({ cid, config }) {
   const isOver = (v) => (normMax != null && v > normMax) || (normMin != null && v < normMin)
   const overDays = current?.points.filter((p) => isOver(p.value)).length ?? 0
 
+  const lastDate = current?.points.at(-1)?.date
   const Dot = ({ cx, cy, payload }) => {
     if (cx == null || cy == null) return null
     const bad = isOver(payload.value)
-    return <circle cx={cx} cy={cy} r={bad ? 5 : 3.5} fill={bad ? '#ff6a2b' : '#1d5c63'} stroke="#f8f6f3" strokeWidth={2} />
+    return (
+      <g>
+        {/* today's point over the norm keeps a slow ring: that is where to look */}
+        {bad && payload.date === lastDate && <circle cx={cx} cy={cy} r={5} fill="none" stroke="#ff6a2b" strokeWidth={2} className="dot-ring" />}
+        <circle cx={cx} cy={cy} r={bad ? 5 : 3.5} fill={bad ? '#ff6a2b' : '#1d5c63'} stroke="#f8f6f3" strokeWidth={2} />
+      </g>
+    )
   }
 
   return (
@@ -217,13 +238,13 @@ function TrendCard({ cid, config }) {
             <YAxis domain={['auto', 'auto']} tickFormatter={(v) => num(v, 2)} fontSize={12} width={52} tickLine={false} axisLine={false} stroke="#6c6259" />
             <Tooltip content={<ChartTip m={m} normMax={normMax} normMin={normMin} />} cursor={{ stroke: '#1a1411', strokeOpacity: 0.2 }} />
             {normMax != null && (
-              <ReferenceLine y={normMax} ifOverflow="extendDomain" stroke="#c4470d" strokeDasharray="5 5" label={{ value: `ნორმა ≤ ${num(normMax, 2)}`, fontSize: 12, fill: '#c4470d', position: 'insideTopRight' }} />
+              <ReferenceLine y={normMax} ifOverflow="extendDomain" stroke="#c4470d" strokeDasharray="5 5" label={{ value: `ნორმა ≤ ${num(normMax, 2)}`, fontSize: 12, fill: '#c4470d', position: 'insideTopLeft' }} />
             )}
             {normMin != null && (
-              <ReferenceLine y={normMin} ifOverflow="extendDomain" stroke="#c4470d" strokeDasharray="5 5" label={{ value: `ნორმა ≥ ${num(normMin, 2)}`, fontSize: 12, fill: '#c4470d', position: 'insideBottomRight' }} />
+              <ReferenceLine y={normMin} ifOverflow="extendDomain" stroke="#c4470d" strokeDasharray="5 5" label={{ value: `ნორმა ≥ ${num(normMin, 2)}`, fontSize: 12, fill: '#c4470d', position: 'insideBottomLeft' }} />
             )}
-            <Area type="monotone" dataKey="value" stroke="none" fill="url(#trendFill)" isAnimationActive animationDuration={900} />
-            <Line type="monotone" dataKey="value" stroke="#1d5c63" strokeWidth={2} dot={<Dot />} activeDot={{ r: 6, fill: '#1a1411', stroke: '#f8f6f3', strokeWidth: 2 }} isAnimationActive animationDuration={900} />
+            <Area type="monotone" dataKey="value" stroke="none" fill="url(#trendFill)" isAnimationActive animationDuration={1200} />
+            <Line type="monotone" dataKey="value" stroke="#1d5c63" strokeWidth={2} dot={<Dot />} activeDot={{ r: 6, fill: '#1a1411', stroke: '#f8f6f3', strokeWidth: 2 }} isAnimationActive animationDuration={1200} animationEasing="ease-out" />
           </ComposedChart>
         </ResponsiveContainer>
       )}
@@ -244,7 +265,7 @@ function LossesCard({ cid }) {
   return (
     <Panel title={`დანაკარგი · ${DAYS} დღე`} delay={0.1} aside={rows && <span className="gauge text-2xl text-signal">{gel(total)}</span>}>
       <div className="-mt-1 mb-5">
-        <Switch id="loss" label="დაჯგუფება" options={LOSS_GROUPS} value={group} onChange={setGroup} />
+        <Switch scroll id="loss" label="დაჯგუფება" options={LOSS_GROUPS} value={group} onChange={setGroup} />
       </div>
       {!rows ? (
         <div className="h-40 animate-pulse rounded-xl bg-concrete-100" />
@@ -266,28 +287,63 @@ function Silo({ s, i }) {
   const cap = Math.max(s.qty, s.stock_min * 2.5, 1)
   const fill = Math.min(1, s.qty / cap)
   const minAt = Math.min(1, s.stock_min / cap)
-  const color = s.below_min ? '#ff6a2b' : '#1d5c63'
+  const color = s.below_min ? '#e0312a' : '#1d5c63'
+  // refilled (purchase received) → one teal glow; dropped below the minimum → the threshold blinks once
+  const prev = useRef(s)
+  const [refill, setRefill] = useState(0)
+  const [crossed, setCrossed] = useState(0)
+  useEffect(() => {
+    if (s.qty > prev.current.qty + 1e-9) setRefill((n) => n + 1)
+    if (s.below_min && !prev.current.below_min) setCrossed((n) => n + 1)
+    prev.current = s
+  }, [s])
   return (
     <li className="flex min-w-0 flex-col items-center text-center">
       <div className="relative h-36 w-20" aria-hidden="true">
         <div className="absolute inset-x-1 top-0 h-4 rounded-t-[40px] bg-concrete-300" />
+        {refill > 0 && !reduce && (
+          <motion.div
+            key={`r${refill}`}
+            className="absolute inset-x-0 bottom-3 top-3 rounded-b-lg rounded-t-xl"
+            initial={{ boxShadow: '0 0 0 0 rgb(29 92 99 / 0)' }}
+            animate={{ boxShadow: ['0 0 0 0 rgb(29 92 99 / 0)', '0 0 0 7px rgb(29 92 99 / 0.35)', '0 0 0 0 rgb(29 92 99 / 0)'] }}
+            transition={{ duration: 1.4 }}
+          />
+        )}
         <div className="absolute inset-x-0 bottom-3 top-3 overflow-hidden rounded-b-lg rounded-t-xl bg-concrete-100 ring-1 ring-concrete-300">
           <motion.div
             className="absolute inset-x-0 bottom-0"
             style={{ background: `linear-gradient(180deg, ${color}cc, ${color})` }}
             initial={reduce ? false : { height: 0 }}
             animate={{ height: `${fill * 100}%` }}
-            transition={{ duration: 1.2, delay: reduce ? 0 : 0.1 * i, ease: [0.22, 1, 0.36, 1] }}
-          />
+            transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 60, damping: 14, delay: refill ? 0 : 0.1 * i }}
+          >
+            {/* liquid surface: a slow wave riding on top of the fill */}
+            <svg className="absolute -top-[5px] left-0 h-[6px] w-[200%]" viewBox="0 0 160 6" preserveAspectRatio="none">
+              <motion.path
+                d="M0 3 Q10 0 20 3 T40 3 T60 3 T80 3 T100 3 T120 3 T140 3 T160 3 V6 H0 Z"
+                fill={`${color}cc`}
+                animate={reduce ? undefined : { x: [0, -40] }}
+                transition={{ duration: 3.2 + i * 0.4, repeat: Infinity, ease: 'linear' }}
+              />
+            </svg>
+          </motion.div>
           <div className="absolute inset-y-0 left-1.5 w-1.5 rounded-full bg-white/35" />
-          <div className="absolute inset-x-0 border-t-2 border-dashed border-concrete-900/60" style={{ bottom: `${minAt * 100}%` }} />
+          <motion.div
+            key={`c${crossed}`}
+            className={`absolute inset-x-0 border-t-2 border-dashed ${s.below_min ? 'border-[#e0312a]' : 'border-concrete-900/60'}`}
+            style={{ bottom: `${minAt * 100}%` }}
+            initial={false}
+            animate={crossed && !reduce ? { opacity: [1, 0.1, 1, 0.1, 1] } : undefined}
+            transition={{ duration: 1.2 }}
+          />
         </div>
         <div className="absolute bottom-0 left-2 h-3 w-1.5 rounded-b bg-concrete-500" />
         <div className="absolute bottom-0 right-2 h-3 w-1.5 rounded-b bg-concrete-500" />
       </div>
       <div className="mt-2 text-sm font-semibold text-concrete-900">{s.name}</div>
-      <div className={`gauge text-xl ${s.below_min ? 'text-signal' : 'text-concrete-900'}`}>{num(s.qty, 0)} {s.unit}</div>
-      <div className="num text-xs text-concrete-500">ზღვარი {num(s.stock_min, 0)}{s.below_min ? ' · ქვემოთაა' : ''}</div>
+      <div className={`gauge text-xl ${s.below_min ? 'text-red-700' : 'text-concrete-900'}`}>{num(s.qty, 0)} {s.unit}</div>
+      <div className={`num text-xs ${s.below_min ? 'font-semibold text-red-700' : 'text-concrete-500'}`}>ზღვარი {num(s.stock_min, 0)}{s.below_min ? ' · ქვემოთაა' : ''}</div>
     </li>
   )
 }

@@ -45,7 +45,7 @@ export function Switch({ options, value, onChange, label, id, scroll }) {
             key={o.id}
             onClick={() => onChange(o.id)}
             aria-pressed={on}
-            className={`relative min-h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm transition-colors ${on ? 'text-white' : 'text-concrete-700 hover:text-concrete-900'}`}
+            className={`relative min-h-9 shrink-0 whitespace-nowrap rounded-lg ${scroll ? 'px-2.5' : 'px-3'} text-sm transition-colors ${on ? 'text-white' : 'text-concrete-700 hover:text-concrete-900'}`}
           >
             {on && <motion.span layoutId={`sw-${id ?? label}`} className="absolute inset-0 rounded-lg bg-concrete-900" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
             <span className="relative">{o.label}</span>

@@ -114,7 +114,27 @@ body {
   animation: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
+/* today's out-of-norm point on the trend chart */
+@keyframes dot-ring {
+  0% { r: 5; opacity: 0.9; }
+  100% { r: 14; opacity: 0; }
+}
+.dot-ring {
+  animation: dot-ring 1.8s ease-out infinite;
+}
+
+/* stopped line: hazard stripes crawl along the incident banner */
+@keyframes stripes-crawl {
+  to { background-position: 40px 0; }
+}
+.stripes-crawl {
+  background-image: repeating-linear-gradient(135deg, #f2b705 0 10px, #1a1411 10px 20px);
+  background-size: 40px 100%;
+  animation: stripes-crawl 1.6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .dot-ring, .stripes-crawl { animation: none; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, dateTime, num } from '../api.js'
 import Icon from '../components/Icon.jsx'
 import Mascot from '../components/Mascot.jsx'
@@ -62,6 +62,11 @@ export default function Approvals({ cid }) {
   const [busy, setBusy] = useState(null) // request id being changed
   const [actionError, setActionError] = useState(null)
   const [stamp, setStamp] = useState(null) // {id, text, bad}
+  // ids already on screen: a request that appears later drops in from above
+  const seen = useRef(null)
+  useEffect(() => {
+    if (data) seen.current = new Set([...(seen.current ?? []), ...data.map((p) => p.id)])
+  }, [data])
 
   if (error) return <p className="rounded-xl bg-red-100 p-3 text-red-800">{error}</p>
   if (!data) return <Loading />
@@ -94,9 +99,25 @@ export default function Approvals({ cid }) {
       {actionError && <p className="rounded-xl bg-red-100 p-3 text-sm text-red-800">{actionError}</p>}
 
       {!data.length ? (
-        <div className="panel flex flex-col items-center gap-4 p-8 text-center sm:flex-row sm:text-left">
-          <Mascot mood="calm" size={110} />
-          <p className="max-w-md text-concrete-700">შესყიდვის მოთხოვნები ჯერ არ არის. ისინი ავტომატურად ჩნდება, როცა მასალის ნაშთი ზღვარს ჩამოსცდება.</p>
+        <div className="panel grid gap-6 p-6 sm:p-8">
+          <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+            <Mascot mood="calm" size={96} />
+            <p className="max-w-md text-concrete-700">შესყიდვის მოთხოვნა ჯერ არ არის. სისტემა მას თვითონ ქმნის — თქვენ მხოლოდ ამტკიცებთ.</p>
+          </div>
+          <ol className="grid gap-3 sm:grid-cols-3">
+            {[
+              { t: 'ნაშთი ზღვარს ჩამოსცდა', d: 'ცვლის ანგარიში ნედლეულს საწყობიდან აკლებს.' },
+              { t: 'იქმნება მოთხოვნა', d: 'რაოდენობა ქარხნის ბარათიდან, ავტომატურად.' },
+              { t: 'თქვენ ამტკიცებთ', d: 'აქ ან WhatsApp-ში, ერთი ღილაკით.' },
+            ].map((s, i) => (
+              <li key={s.t} className="relative rounded-xl bg-concrete-100 p-4">
+                <span className="gauge text-3xl text-concrete-500">{i + 1}</span>
+                <div className="mt-1 font-semibold text-concrete-900">{s.t}</div>
+                <div className="mt-0.5 text-sm text-concrete-500">{s.d}</div>
+              </li>
+            ))}
+          </ol>
+          <p className="text-sm text-concrete-500">„მიღებულია“ — მასალა ჩამოვიდა: რაოდენობა მარაგს ავტომატურად დაემატება.</p>
         </div>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
@@ -106,9 +127,10 @@ export default function Approvals({ cid }) {
               <motion.li
                 key={p.id}
                 layout={!reduce}
-                initial={reduce ? false : { opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: reduce ? 0 : Math.min(i, 8) * 0.05 }}
+                initial={reduce ? false : (p.status === 'pending' && seen.current && !seen.current.has(p.id)
+                  ? { opacity: 0, y: -60, scale: 0.96 } : { opacity: 0, y: 14 })}
+                animate={stamp?.id === p.id && !stamp.bad && !reduce ? { opacity: 1, y: 0, scale: [1, 0.96, 1] } : { opacity: 1, y: 0, scale: 1 }}
+                transition={p.status === 'pending' ? { type: 'spring', stiffness: 380, damping: 24, delay: reduce ? 0 : Math.min(i, 8) * 0.05 } : { delay: reduce ? 0 : Math.min(i, 8) * 0.05 }}
                 className={`panel relative overflow-hidden p-5 ${p.status === 'pending' ? 'ring-2 ring-hat/70' : ''} ${p.status === 'rejected' ? 'opacity-70' : ''}`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -142,6 +164,7 @@ export default function Approvals({ cid }) {
                     <Icon name="orders" /> {busy === p.id ? 'ინახება…' : 'მასალა მიღებულია'}
                   </motion.button>
                 )}
+                {p.status === 'approved' && <p className="mt-2 text-xs text-concrete-500">დაჭერისას {num(p.qty, 0)} {p.unit} მარაგს დაემატება.</p>}
 
                 {/* rubber stamp after a decision */}
                 <AnimatePresence>
@@ -166,7 +189,6 @@ export default function Approvals({ cid }) {
           })}
         </ul>
       )}
-      <p className="text-sm text-concrete-500">„მიღებულია“ — მასალა ჩამოვიდა: რაოდენობა მარაგს ავტომატურად დაემატება.</p>
     </div>
   )
 }

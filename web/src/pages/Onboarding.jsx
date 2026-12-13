@@ -288,9 +288,22 @@ function ReasonChips({ reasons, onChange }) {
   )
 }
 
+// The director never types an id: it comes from the description (Georgian → Latin), unique among the factories,
+// so saving can never overwrite an existing one.
+const LAT = { ა: 'a', ბ: 'b', გ: 'g', დ: 'd', ე: 'e', ვ: 'v', ზ: 'z', თ: 't', ი: 'i', კ: 'k', ლ: 'l', მ: 'm', ნ: 'n', ო: 'o', პ: 'p', ჟ: 'zh', რ: 'r', ს: 's', ტ: 't', უ: 'u', ფ: 'p', ქ: 'k', ღ: 'gh', ყ: 'q', შ: 'sh', ჩ: 'ch', ც: 'ts', ძ: 'dz', წ: 'ts', ჭ: 'ch', ხ: 'kh', ჯ: 'j', ჰ: 'h' }
+const STOP = new Set(['da', 'aris', 'gvaqvs', 'gvakvs', 'chven', 'chveni', 'chvens', 'ert', 'erti', 'ori', 'sami', 'romelic', 'mkholod'])
+function makeId(description, taken) {
+  const words = description.toLowerCase().split('').map((ch) => LAT[ch] ?? ch).join('')
+    .replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w))
+  const base = (words.slice(0, 2).join('-') || 'factory').slice(0, 24).replace(/-+$/, '')
+  const ids = new Set(taken.map((c) => c.id))
+  let id = base
+  for (let n = 2; ids.has(id); n += 1) id = `${base}-${n}`
+  return id
+}
+
 export default function Onboarding({ onCompanySaved }) {
   const [description, setDescription] = useState(EXAMPLE)
-  const [companyId, setCompanyId] = useState('cable-new')
   const [draft, setDraft] = useState(null) // { cfg, valid, errors, source }
   const [showJson, setShowJson] = useState(false)
   const [jsonText, setJsonText] = useState('')
@@ -301,6 +314,7 @@ export default function Onboarding({ onCompanySaved }) {
   const [template, setTemplate] = useState('')
 
   useEffect(() => { api.companies().then(setCompanies, () => {}) }, [])
+  const companyId = makeId(description, companies)
 
   const open = (cfg, valid, errors, source) => {
     setDraft({ cfg, valid, errors, source })
@@ -331,7 +345,7 @@ export default function Onboarding({ onCompanySaved }) {
     setError(null)
     try {
       const cfg = await api.config(template)
-      open({ ...cfg, id: companyId.trim() || `${template}-copy`, name: `${cfg.name} (ასლი)` }, true, [], 'template')
+      open({ ...cfg, id: companyId, name: `${cfg.name} (ასლი)` }, true, [], 'template')
     } catch (e) {
       setError(e.message)
     }
@@ -385,10 +399,6 @@ export default function Onboarding({ onCompanySaved }) {
           <Mascot mood={busy && !draft ? 'thinking' : 'calm'} size={64} />
           <p className="display text-2xl">მომიყევით თქვენს ქარხანაზე</p>
         </div>
-        <label className="relative grid gap-1 text-sm text-concrete-300 sm:max-w-xs">
-          კომპანიის id (ლათინურად)
-          <input id="company-id" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 font-mono text-white" value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
-        </label>
         <label className="relative grid gap-1 text-sm text-concrete-300">
           ქარხნის აღწერა
           <textarea id="description" rows={5} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-base leading-relaxed text-white" value={description} onChange={(e) => setDescription(e.target.value)} />
