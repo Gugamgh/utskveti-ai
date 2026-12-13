@@ -1,9 +1,16 @@
-# Netlify serves the 3D pitch deck (pitch/) at https://utskveta.netlify.app/
-# Plain static files, no build. Base is pitch/ so Netlify does not try to install the backend's requirements.txt.
+# Netlify site https://utskveta.netlify.app/
+#   /        the 3D pitch deck (pitch/)
+#   /demo/   the web app (web/), built with base /demo/
+#   /api/*   proxied to the FastAPI backend at BACKEND_URL (set it in Netlify: Site configuration > Environment variables)
+# Base is web/ so Netlify installs the web app's npm packages, not the backend's requirements.txt.
+# The build script is web/scripts/netlify-site.mjs.
 [build]
-  base = "pitch"
-  publish = "."
-  command = "echo 'static pitch deck, no build'"
+  base = "web"
+  publish = "site"
+  command = "npm run build:netlify"
+
+[build.environment]
+  NODE_VERSION = "20"
 
 [[headers]]
   for = "/vendor/*"
@@ -12,5 +19,10 @@
 
 [[headers]]
   for = "/assets/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/demo/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"

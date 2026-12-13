@@ -60,6 +60,7 @@ export default function create({ gsap, reduce }) {
           <div><div class="person-n">${p.name} <span class="who-s">${p.school}</span></div><div class="person-r">${p.role}</div></div>
         </div>`).join('')}
     </div>
+    <div class="row"><a class="btn-primary" href="/demo/" target="_blank" rel="noopener" style="text-decoration:none">ცოცხალი დემო ↗</a></div>
     <div class="team" style="margin-top:6px">${LOGO_SVG(40)}<div><div style="font-weight:800;font-stretch:80%;font-size:19px">უწყვეტა <span style="color:#f36d21">AI</span></div><div style="font-size:12px;color:#7d726a">Team 8DEX · HACKTORY 2026 · ქუთაისი</div></div></div>
   `;
 

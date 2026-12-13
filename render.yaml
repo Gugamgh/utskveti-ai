@@ -1,0 +1,20 @@
+# Render blueprint: runs the FastAPI backend publicly for https://utskveta.netlify.app/demo
+# Render: New > Blueprint > pick this repo. Then put the service URL (https://<name>.onrender.com)
+# into Netlify as BACKEND_URL and redeploy the Netlify site.
+# Free plan: the disk resets on restart (the backend re-seeds the demo data on startup),
+# and the service sleeps after ~15 min idle (first request then takes ~1 min).
+services:
+  - type: web
+    name: utskveta-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: GEMINI_API_KEY   # enables the კითხვა (Ask) answers; set it in the Render dashboard
+        sync: false
+      - key: WEB_PIN          # optional: require a PIN for the demo
+        sync: false
