@@ -37,7 +37,7 @@ const BROWS = {
   thinking: ['M38 57 L52 57', 'M68 53 L82 55'],
 }
 
-export default function Mascot({ mood = 'calm', size = 72, className = '', onClick, title }) {
+export default function Mascot({ mood = 'calm', size = 72, className = '', onClick, title, nudge = 0 }) {
   const reduce = useReducedMotion()
   const uid = useId().replace(/:/g, '')
   const ref = useRef(null)
@@ -47,6 +47,9 @@ export default function Mascot({ mood = 'calm', size = 72, className = '', onCli
   const m = MOODS[mood] ?? MOODS.calm
   const asleep = mood === 'sleep'
   const happy = mood === 'happy'
+
+  // an outside event (new alert) makes it jolt
+  useEffect(() => { if (nudge) setPoke((n) => n + 1) }, [nudge])
 
   // blink every few seconds, at a slightly random rhythm
   useEffect(() => {
