@@ -67,6 +67,15 @@ def _cement_values(rng: random.Random, line: str, shift: str) -> dict:
     return v
 
 
+# Shift operators for the demo history (illustrative first names, fixed per line and shift, no rng: the planted
+# patterns stay the same). The records table shows them for traceability: date, line, quantity, operator, batch.
+OPERATORS = ["გიორგი", "ნიკა", "ლევანი", "დავითი", "თამარი", "ირაკლი"]
+
+
+def _operator(line: str, shift: str, shifts: tuple[str, ...]) -> str:
+    return OPERATORS[(int(line[-1]) - 1) * len(shifts) + shifts.index(shift)]
+
+
 def seed_cement_history(conn, cfg: CompanyConfig, days: int = 14) -> int:
     rng = random.Random(42)
     n = 0
@@ -77,8 +86,9 @@ def seed_cement_history(conn, cfg: CompanyConfig, days: int = 14) -> int:
                 values = _cement_values(rng, line, shift)
                 cur = conn.execute(
                     """INSERT INTO records (company_id, created_at, shift_date, source, author, raw_text, status,
-                                            values_json) VALUES (?, ?, ?, 'import', 'seed', NULL, 'confirmed', ?)""",
-                    (cfg.id, f"{day}T{SHIFT_HOURS[shift]}:00", day, json.dumps(values, ensure_ascii=False)),
+                                            values_json) VALUES (?, ?, ?, 'import', ?, NULL, 'confirmed', ?)""",
+                    (cfg.id, f"{day}T{SHIFT_HOURS[shift]}:00", day, _operator(line, shift, ("day", "evening", "night")),
+                     json.dumps(values, ensure_ascii=False)),
                 )
                 engine.process_record(conn, cfg, cur.lastrowid, apply_stock=False)
                 n += 1
@@ -136,10 +146,12 @@ def seed_food_history(conn, cfg: CompanyConfig, days: int = 14) -> int:
         for shift in ("day", "evening"):
             for line in ("line_1", "line_2"):
                 values = _food_values(rng, line, shift)
+                values["batch"] = f"{day[8:10]}{day[5:7]}-{line[-1]}{'D' if shift == 'day' else 'E'}"  # 1212-2D
                 cur = conn.execute(
                     """INSERT INTO records (company_id, created_at, shift_date, source, author, raw_text, status,
-                                            values_json) VALUES (?, ?, ?, 'import', 'seed', NULL, 'confirmed', ?)""",
-                    (cfg.id, f"{day}T{FOOD_SHIFT_HOURS[shift]}:00", day, json.dumps(values, ensure_ascii=False)),
+                                            values_json) VALUES (?, ?, ?, 'import', ?, NULL, 'confirmed', ?)""",
+                    (cfg.id, f"{day}T{FOOD_SHIFT_HOURS[shift]}:00", day, _operator(line, shift, ("day", "evening")),
+                     json.dumps(values, ensure_ascii=False)),
                 )
                 engine.process_record(conn, cfg, cur.lastrowid, apply_stock=False)
                 n += 1
