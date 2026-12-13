@@ -260,7 +260,7 @@ export default function App() {
         setCompanies(list)
         setCid((cur) => select ?? cur ?? list[0]?.id ?? null)
       })
-      .catch((e) => { if (e.status !== 401) setError(`ბექენდთან კავშირი ვერ დამყარდა: ${e.message}`) })
+      .catch((e) => { if (e.status !== 401) setError(`სერვერთან კავშირი ვერ დამყარდა: ${e.message}`) })
 
   useEffect(() => { loadCompanies() }, [])
 

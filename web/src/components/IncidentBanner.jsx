@@ -71,7 +71,7 @@ function Incident({ inc, now, onResolve, busy }) {
         </div>
       </div>
       <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-white/15 px-5 py-3 sm:px-6">
-        <span className="text-sm text-[#ffd9d2]">ხაზი რომ ჩაირთვება, მუშა წერს „ჩაირთო“ — ან დააჭირეთ აქ.</span>
+        <span className="text-sm text-[#ffd9d2]">როცა ხაზი ჩაირთვება, მუშა წერს „ჩაირთო“ — ან დააჭირეთ აქ.</span>
         <motion.button
           whileTap={{ scale: 0.97 }}
           disabled={busy}

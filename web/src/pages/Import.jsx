@@ -81,7 +81,7 @@ export default function Import({ cid }) {
         >
           <span className="grid h-12 w-12 place-items-center rounded-full bg-concrete-900 text-flame"><Icon name="import" size={24} /></span>
           <span className="font-semibold text-concrete-900">{file ? file.name : 'აირჩიეთ ფაილი'}</span>
-          <span className="text-sm text-concrete-500">{file ? `${num(file.size / 1024, 1)} კბ · სხვის ასარჩევად დააჭირეთ` : '.xlsx ან .csv — ძველი ჟურნალი'}</span>
+          <span className="text-sm text-concrete-500">{file ? `${num(file.size / 1024, 1)} კბ · სხვა ფაილის ასარჩევად დააჭირეთ` : '.xlsx ან .csv — ძველი ჟურნალი'}</span>
           <input
             ref={inputRef}
             id="imp-file"
@@ -98,7 +98,7 @@ export default function Import({ cid }) {
         )}
         {config && !result && (
           <button type="button" onClick={loadSample} className="justify-self-start text-sm font-medium text-teal underline decoration-teal/40 underline-offset-4 hover:decoration-teal">
-            ან სცადეთ სატესტო Excel ჟურნალი (1 კლიკით)
+            ან სცადეთ სატესტო Excel-ჟურნალი — ერთი დაჭერით
           </button>
         )}
         <div className="flex flex-wrap gap-3">

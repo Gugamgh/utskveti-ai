@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, date, num } from '../api.js'
 import Icon from '../components/Icon.jsx'
 import ExportBar from '../components/ExportBar.jsx'
-import { Loading, PageHead } from '../components/ui.jsx'
+import { Loading, PageHead, VerifiedPill } from '../components/ui.jsx'
 import usePoll from '../usePoll.js'
 
 const SOURCE = {
@@ -31,7 +31,9 @@ export default function Records({ cid }) {
       <PageHead
         title="ჩანაწერები"
         sub={`ბოლო ${records.length} ცვლა${Object.keys(bySource).length ? ' · ' + Object.entries(bySource).map(([k, n]) => `${SOURCE[k]?.label ?? k} ${n}`).join(' · ') : ''}`}
-      />
+      >
+        <VerifiedPill config={config} />
+      </PageHead>
       <ExportBar cid={cid} />
       <ScrollHint>
         <table className="w-full whitespace-nowrap text-xs">

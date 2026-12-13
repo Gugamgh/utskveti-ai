@@ -8,7 +8,7 @@ import Icon from '../components/Icon.jsx'
 import IncidentBanner, { clock, elapsedMs } from '../components/IncidentBanner.jsx'
 import Mascot from '../components/Mascot.jsx'
 import WhatsAppDemo from '../components/WhatsAppDemo.jsx'
-import { Bars, Button, Loading, Panel, Switch } from '../components/ui.jsx'
+import { Bars, Button, Loading, Panel, Switch, VerifiedPill } from '../components/ui.jsx'
 import usePoll from '../usePoll.js'
 
 const DAYS = 14
@@ -107,7 +107,7 @@ function LineCard({ line, norms, metrics, loss, share, incident, now, i }) {
         <span className={`num rounded-full px-2 py-0.5 font-semibold ${hot ? 'bg-hat/20 text-hat ring-1 ring-hat/40' : 'bg-white/10 text-concrete-100'}`}>
           {loss > 0 ? `${gel(loss)} დანაკარგი` : 'დანაკარგი არ არის'}
         </span>
-        {hot && <span className="num font-semibold text-hat">{num(share * 100, 0)}% ჯამის</span>}
+        {hot && <span className="num font-semibold text-hat">ჯამის {num(share * 100, 0)}%</span>}
       </div>
     </motion.li>
   )
@@ -186,12 +186,15 @@ function Hero({ config, report, losses, alerts, incidents, pending, lateOrders, 
 
       <div className="relative grid gap-6 p-5 pb-8 sm:p-8 sm:pb-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-sm text-concrete-300">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-concrete-300">
+            <span className="flex items-center gap-2">
             <span className="relative flex h-2.5 w-2.5">
               <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-[#2fb39a]" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#2fb39a]" />
             </span>
-            ცოცხალი · {date(report.date)}{!empty && ` · ${report.records} ჩანაწერი`}
+            ონლაინ · {date(report.date)}{!empty && ` · ${report.records} ჩანაწერი`}
+            </span>
+            <VerifiedPill config={config} dark />
           </div>
 
           <h2 className="display mt-4 text-[28px] text-concrete-100 sm:text-[36px]">{headline}</h2>
@@ -211,7 +214,7 @@ function Hero({ config, report, losses, alerts, incidents, pending, lateOrders, 
           {empty ? (
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Button variant="flame" onClick={() => go?.('new-record')}><Icon name="plus" /> ჩანაწერის დამატება</Button>
-              <span className="text-sm text-concrete-500">დღეს 0 ჩანაწერი · მოლოდინშია ცვლის ანგარიში</span>
+              <span className="text-sm text-concrete-500">დღეს 0 ჩანაწერი · ველოდებით ცვლის ანგარიშს</span>
             </div>
           ) : (
             <p className="mt-3 max-w-xl text-concrete-300">
@@ -456,7 +459,7 @@ function Silo({ s, i }) {
       </div>
       <div className="mt-2 text-sm font-semibold text-concrete-900">{s.name}</div>
       <div className={`gauge text-xl ${s.below_min ? 'text-red-700' : 'text-concrete-900'}`}>{num(s.qty, 0)} {s.unit}</div>
-      <div className={`num text-xs ${s.below_min ? 'font-semibold text-red-700' : 'text-concrete-500'}`}>ზღვარი {num(s.stock_min, 0)}{s.below_min ? ' · ქვემოთაა' : ''}</div>
+      <div className={`num text-xs ${s.below_min ? 'font-semibold text-red-700' : 'text-concrete-500'}`}>ზღვარი {num(s.stock_min, 0)}{s.below_min ? ' · ნაკლებია' : ''}</div>
     </li>
   )
 }

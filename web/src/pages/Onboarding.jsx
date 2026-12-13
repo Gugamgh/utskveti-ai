@@ -402,7 +402,7 @@ export default function Onboarding({ onCompanySaved }) {
         <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgb(255_106_43/0.3),transparent)]" />
         <div className="relative flex items-center gap-3">
           <Mascot mood={busy && !draft ? 'thinking' : 'calm'} size={64} />
-          <p className="display text-2xl">მომიყევით თქვენს ქარხანაზე</p>
+          <p className="display text-2xl">მომიყევით თქვენი ქარხნის შესახებ</p>
         </div>
         <label className="relative grid gap-1 text-sm text-concrete-300">
           ქარხნის აღწერა
@@ -445,7 +445,7 @@ export default function Onboarding({ onCompanySaved }) {
           </div>
 
           <div className={`rounded-xl p-3 text-sm ${draft.valid ? 'bg-teal-soft text-teal' : 'bg-[#fff1c2] text-[#7a5600]'}`}>
-            {draft.valid ? 'კონფიგურაცია ვალიდურია.' : `შესასწორებელია: ${draft.errors.join('; ')}`}
+            {draft.valid ? 'კონფიგურაცია სწორია.' : `შესასწორებელია: ${draft.errors.join('; ')}`}
           </div>
 
           {showJson ? (

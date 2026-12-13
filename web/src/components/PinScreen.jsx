@@ -21,7 +21,7 @@ export default function PinScreen({ onUnlocked }) {
       await api.companies() // any protected call: 401 means wrong PIN
       onUnlocked()
     } catch (e2) {
-      setError(e2.status === 401 ? 'PIN არასწორია. სცადეთ ხელახლა.' : `ბექენდთან კავშირი ვერ დამყარდა: ${e2.message}`)
+      setError(e2.status === 401 ? 'PIN არასწორია. სცადეთ ხელახლა.' : `სერვერთან კავშირი ვერ დამყარდა: ${e2.message}`)
       setValue('')
       input.current?.focus()
     } finally {
