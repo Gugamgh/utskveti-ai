@@ -69,11 +69,27 @@ export default function Orders({ cid }) {
   )
 }
 
+// At the pace so far (output since the order was created), when will the rest be made?
+function forecast(o) {
+  if (o.status === 'done' || o.status === 'open') return null
+  const start = new Date(`${o.created_at.slice(0, 10)}T00:00:00`)
+  const today = new Date(`${new Date().toLocaleDateString('sv-SE')}T00:00:00`)
+  const days = Math.max(1, Math.round((today - start) / 86_400_000) + 1)
+  const perDay = o.produced_qty / days
+  if (perDay <= 0) return null
+  const finish = new Date(today)
+  finish.setDate(finish.getDate() + Math.ceil((o.qty - o.produced_qty) / perDay))
+  const iso = finish.toLocaleDateString('sv-SE')
+  const overdue = Math.round((finish - new Date(`${o.due_date}T00:00:00`)) / 86_400_000)
+  return { iso, overdue, perDay }
+}
+
 function OrderRow({ o, i }) {
   const reduce = useReducedMotion()
   const st = ORDER_STATUS[o.status] ?? ORDER_STATUS.open
   const pct = Math.max(0, Math.min(100, o.progress_pct))
   const moving = o.status === 'in_progress' || o.status === 'late'
+  const fc = forecast(o)
   return (
     <motion.li
       initial={reduce ? false : { opacity: 0, y: 12 }}
@@ -115,6 +131,12 @@ function OrderRow({ o, i }) {
         დამზადდა <b className="text-concrete-900">{num(o.produced_qty, 0)}</b> / {num(o.qty, 0)} {o.unit}
         {o.status !== 'done' && ` · დარჩა ${num(Math.max(0, o.qty - o.produced_qty), 0)} ${o.unit}`}
       </div>
+      {fc && (
+        <div className={`num mt-1 text-sm ${fc.overdue > 0 ? 'font-semibold text-red-700' : 'text-teal'}`}>
+          ამ ტემპით ({num(fc.perDay, 0)} {o.unit}/დღე) დასრულდება {date(fc.iso)}
+          {fc.overdue > 0 ? ` — ვადას ${fc.overdue} დღით გადააცილებს` : ' — ვადაში ჯდება'}
+        </div>
+      )}
     </motion.li>
   )
 }
