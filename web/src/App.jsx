@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { api, getPin, gel, PIN_REQUIRED, setPin } from './api.js'
 import Icon from './components/Icon.jsx'
-import Mascot, { MOODS } from './components/Mascot.jsx'
+import Mascot, { MascotOutfit, MOODS, outfitFor } from './components/Mascot.jsx'
 import Toasts from './components/Toasts.jsx'
 import PinScreen from './components/PinScreen.jsx'
 import useFactoryPulse from './useFactoryPulse.js'
@@ -265,7 +265,10 @@ export default function App() {
   const { Page, label } = TABS.find((t) => t.id === tab)
   const shell = { tab, setTab: go, pulse, companies, cid, setCid, onLogout: logout }
 
+  const outfit = outfitFor(companies.find((c) => c.id === cid)?.industry)
+
   return (
+    <MascotOutfit.Provider value={outfit}>
     <div className="flex min-h-screen">
       <Sidebar {...shell} />
       <div className="min-w-0 flex-1">
@@ -288,5 +291,6 @@ export default function App() {
       <BottomBar {...shell} />
       <Toasts items={pulse.toasts} onDismiss={pulse.dismiss} />
     </div>
+    </MascotOutfit.Provider>
   )
 }
