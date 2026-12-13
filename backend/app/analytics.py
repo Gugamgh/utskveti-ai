@@ -9,7 +9,7 @@ import sqlite3
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import db
+from . import db, engine
 from .schemas import CompanyConfig
 
 
@@ -30,7 +30,7 @@ def _records(conn: sqlite3.Connection, cfg: CompanyConfig, days: int) -> list[di
 LOSSES_GROUP_BY = ("line", "product", "shift", "metric", "date")
 
 
-def losses_by(conn: sqlite3.Connection, cfg: CompanyConfig, group_by: str = "line", days: int = 7) -> list[dict]:
+def losses_by(conn: sqlite3.Connection, cfg: CompanyConfig, group_by: str = "line", days: int = 14) -> list[dict]:
     """GEL lost through norm deviations, grouped by line | product | shift | metric | date."""
     if group_by not in LOSSES_GROUP_BY:
         raise ValueError(f"group_by must be one of {', '.join(LOSSES_GROUP_BY)}, not {group_by!r}")
@@ -91,7 +91,7 @@ def metric_trend(conn: sqlite3.Connection, cfg: CompanyConfig, metric: str, days
     }
 
 
-def downtime_reasons(conn: sqlite3.Connection, cfg: CompanyConfig, days: int = 7) -> list[dict]:
+def downtime_reasons(conn: sqlite3.Connection, cfg: CompanyConfig, days: int = 14) -> list[dict]:
     """Downtime hours by reason."""
     hours_key, reason_key = cfg.key_for_role("downtime_hours"), cfg.key_for_role("downtime_reason")
     if not hours_key:
@@ -133,6 +133,11 @@ def daily_summary(conn: sqlite3.Connection, cfg: CompanyConfig, day: str | None 
             output[cfg.name_of("products", v.get(product_key, "?"))] += float(v.get(output_key) or 0)
         if hours_key:
             downtime += float(v.get(hours_key) or 0)
+    # breakdowns („ავარია“) of this day not yet written into a shift report, still running ones up to now:
+    # without them the hero says „გაჩერება 0 სთ“ while the alert list says a line stopped
+    downtime += sum(engine.incident_minutes(r) for r in conn.execute(
+        "SELECT * FROM incidents WHERE company_id = ? AND record_id IS NULL AND substr(started_at, 1, 10) = ?",
+        (cfg.id, day))) / 60
     alerts = []
     if ids:
         marks = ",".join("?" * len(ids))

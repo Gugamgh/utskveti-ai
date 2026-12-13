@@ -261,12 +261,15 @@ def check_balance(cfg: CompanyConfig, values: dict[str, Any]) -> dict | None:
         return None
     line_key = cfg.key_for_ref("lines")
     where = cfg.name_of("lines", values[line_key]) if line_key and values.get(line_key) else cfg.name
-    sign = "+" if pct > 0 else "−"
+    diff, share = fmt(abs(inp - out)), fmt(abs(pct), 1)
+    if pct < 0:  # more product than raw material: the operator most likely left some consumption out
+        text = f"პროდუქცია {diff} {mb.unit}-ით მეტია ნედლეულზე ({share} %) — ხარჯი სავარაუდოდ არასრულადაა ჩაწერილი"
+    else:  # raw material that left no trace in product or scrap
+        text = f"{diff} {mb.unit} ნედლეული უკვალოდ დაიკარგა ({share} %) — შესაძლო დანაკარგი"
     return dict(
         kind="mismatch", severity="critical" if abs(pct) > 3 * mb.tolerance_pct else "warning",
         metric="mass_balance", value=round(inp, 2), limit=round(out, 2), impact_gel=0,
-        message=f"{where}: მასის ბალანსი — ნედლეული {fmt(inp)} {mb.unit}, პროდუქცია + ბრაკი {fmt(out)} {mb.unit} "
-                f"({sign}{fmt(abs(pct), 1)} %)",
+        message=f"{where}: მასის ბალანსი — {text}",
     )
 
 
@@ -305,9 +308,20 @@ def _parse_dt(s: str) -> datetime:
     return datetime.fromisoformat(s)
 
 
-def to_incident(row: sqlite3.Row, cfg: CompanyConfig) -> dict:
+def incident_minutes(row: sqlite3.Row) -> float:
+    """Minutes a line has been (or was) stopped; still running incidents count up to now."""
     end = _parse_dt(row["resolved_at"]) if row["resolved_at"] else datetime.now()
-    minutes = max(0.0, (end - _parse_dt(row["started_at"])).total_seconds() / 60)
+    return max(0.0, (end - _parse_dt(row["started_at"])).total_seconds() / 60)
+
+
+def fmt_duration(minutes: float) -> str:
+    """Under a minute in seconds („40 წმ“), else whole minutes („12 წთ“): a 30-second stop never reads „0 წთ“."""
+    seconds = round(minutes * 60)
+    return f"{seconds} წმ" if seconds < 60 else f"{fmt(round(minutes))} წთ"
+
+
+def to_incident(row: sqlite3.Row, cfg: CompanyConfig) -> dict:
+    minutes = incident_minutes(row)
     cost = downtime_cost_per_hour(cfg)
     return dict(
         id=row["id"], company_id=row["company_id"], line=row["line"], line_name=cfg.name_of("lines", row["line"]),

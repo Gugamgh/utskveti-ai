@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 # must happen before backend.app is imported: settings read these once (load_dotenv never overrides them)
@@ -274,7 +274,12 @@ def test_mass_balance_mismatch():
     c = fresh_client()
     body = c.post(f"{FOOD}/records", json=food_record(oats_kg=636)).json()  # 100 kg more raw material than product
     bal = [a for a in body["alerts"] if a["metric"] == "mass_balance"]
-    assert len(bal) == 1 and bal[0]["kind"] == "mismatch" and "+10,4 %" in bal[0]["message"], bal
+    assert len(bal) == 1 and bal[0]["kind"] == "mismatch", bal
+    assert "100 კგ ნედლეული უკვალოდ დაიკარგა (10,4 %)" in bal[0]["message"], bal
+    # less raw material than product: the operator most likely left some consumption out, not „−8 %“
+    body = c.post(f"{FOOD}/records", json=food_record(oats_kg=456)).json()
+    bal = [a for a in body["alerts"] if a["metric"] == "mass_balance"]
+    assert len(bal) == 1 and "პროდუქცია 80 კგ-ით მეტია ნედლეულზე" in bal[0]["message"], bal
     # cement: clinker + gypsum + additive vs output, within 3 % -> no alert
     body = c.post(f"{API}/records", json=record()).json()
     assert not [a for a in body["alerts"] if a["metric"] == "mass_balance"]
@@ -301,6 +306,64 @@ def test_incident_lifecycle_and_autofill():
     assert rec["values"]["downtime_reason"] == "ლენტური კონვეიერი"
     assert c.get(f"{API}/incidents", params={"unreported": True}).json() == []
     assert c.post(f"{API}/incidents", json={"line": "mill_9"}).status_code == 422
+
+
+
+def _backdate_incident(iid: int, seconds: float) -> None:
+    from backend.app import db
+    with db.session() as conn:
+        started = (datetime.now() - timedelta(seconds=seconds)).isoformat(timespec="seconds")
+        conn.execute("UPDATE incidents SET started_at = ? WHERE id = ?", (started, iid))
+
+
+def test_food_chocolate_required():
+    # the purchase-request moment needs chocolate in every report: without it the report is refused
+    c = fresh_client()
+    v = food_record()
+    del v["values"]["choc_kg"]
+    assert c.post(f"{FOOD}/records", json=v).status_code == 422
+    assert c.get(f"{FOOD}/purchase-requests").json() == []
+    body = c.post(f"{FOOD}/records", json=food_record()).json()
+    pending = [p for p in c.get(f"{FOOD}/purchase-requests").json() if p["status"] == "pending"]
+    assert [p["material_id"] for p in body["purchase_requests"]] == ["chocolate"]
+    assert [p["material_id"] for p in pending] == ["chocolate"]
+
+
+def test_short_incident_message():
+    c = fresh_client()
+    inc = c.post(f"{FOOD}/incidents", json={"line": "line_2", "reason": "შეფუთვის კვანძი გაიჭედა"}).json()
+    _backdate_incident(inc["id"], 40)
+    done = c.post(f"{FOOD}/incidents/{inc['id']}/resolve").json()
+    msg = c.get(f"{FOOD}/alerts", params={"limit": 1}).json()[0]["message"]
+    assert "0 წთ" not in msg and " წმ →" in msg, msg
+    loss = f"{done['loss_gel']:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    assert msg.endswith(f"→ {loss} ₾"), (msg, done["loss_gel"])
+    inc = c.post(f"{FOOD}/incidents", json={"line": "line_1"}).json()
+    _backdate_incident(inc["id"], 12 * 60 + 10)
+    c.post(f"{FOOD}/incidents/{inc['id']}/resolve")
+    assert "გაჩერება 12 წთ →" in c.get(f"{FOOD}/alerts", params={"limit": 1}).json()[0]["message"]
+
+
+def test_daily_downtime_counts_incidents():
+    c = fresh_client()
+    assert c.get(f"{FOOD}/report/daily").json()["downtime_hours"] == 0
+    inc = c.post(f"{FOOD}/incidents", json={"line": "line_2"}).json()
+    _backdate_incident(inc["id"], 30 * 60)
+    assert c.get(f"{FOOD}/report/daily").json()["downtime_hours"] >= 0.5  # still running, counts up to now
+    c.post(f"{FOOD}/incidents/{inc['id']}/resolve")
+    assert c.get(f"{FOOD}/report/daily").json()["downtime_hours"] == 0.5
+    # the shift report takes the incident over: counted once, from the report
+    rec = c.post(f"{FOOD}/records", json=food_record()).json()["record"]
+    assert rec["values"]["downtime_h"] == 0.5
+    assert c.get(f"{FOOD}/report/daily").json()["downtime_hours"] == 0.5
+
+
+def test_analytics_default_window_is_14_days():
+    c = fresh_client()
+    for name in ("losses_by", "downtime_reasons"):
+        assert (c.get(f"{API}/analytics/{name}").json()
+                == c.get(f"{API}/analytics/{name}", params={"days": 14}).json()
+                != c.get(f"{API}/analytics/{name}", params={"days": 7}).json()), name
 
 
 if __name__ == "__main__":
