@@ -7,6 +7,7 @@ import { icon } from './kit.js';
 import intro from './slides/s0-intro.js';
 import leak from './slides/s1-leak.js';
 import gap from './slides/s2-gap.js';
+import barriers from './slides/s3-barriers.js';
 import flow from './slides/s4-flow.js';
 import filter from './slides/s6-filter.js';
 import ai from './slides/s7-ai.js';
@@ -49,7 +50,7 @@ scene.add(embers());
 
 // ---------- slides ----------
 const ctx = { THREE, scene, gsap, camera, controls, renderer, canvas, reduce };
-const slides = [intro, leak, gap, flow, filter, ai, money, team].map((make, i) => {
+const slides = [intro, leak, gap, barriers, flow, filter, ai, money, team].map((make, i) => {
   const s = make({ ...ctx, index: i + 1 });
   s.group.position.x += i * SPACING;
   scene.add(s.group);
