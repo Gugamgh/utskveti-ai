@@ -10,14 +10,13 @@ export const AI_THINKING = 'utskveta:ai-thinking' // detail: true | false
 export default function useFactoryPulse(cid) {
   const { data } = usePoll(async () => {
     if (!cid) return null
-    const [report, prs, orders, alerts, stops] = await Promise.all([
+    const [report, prs, orders, alerts] = await Promise.all([
       api.dailyReport(cid),
       api.purchaseRequests(cid),
       api.orders(cid).catch(() => null),
       api.alerts(cid, 10),
-      api.activeIncidents(cid).catch(() => []),
     ])
-    return { report, prs, orders, alerts, stops }
+    return { report, prs, orders, alerts: alerts.filter((a) => a.kind !== 'incident') }
   }, [cid])
 
   const [happyUntil, setHappyUntil] = useState(0)
@@ -82,7 +81,6 @@ export default function useFactoryPulse(cid) {
 
   let mood = 'calm'
   if (!data) mood = 'calm'
-  else if (data.stops?.length) mood = 'critical' // a line is stopped right now
   else if (records === 0) mood = 'calm' // no report yet is a normal morning, not an empty factory
   else if (todays.some((a) => a.severity === 'critical')) mood = 'critical'
   else if (loss > 0 || todays.length) mood = 'alert'
@@ -90,7 +88,6 @@ export default function useFactoryPulse(cid) {
   if (Date.now() < happyUntil) mood = 'happy'
 
   const dismiss = (id) => setToasts((t) => t.filter((x) => x.id !== id))
-  const stopped = data?.stops?.[0]
-  const status = stopped ? `${stopped.line_name} გაჩერებულია` : data && records === 0 && mood === 'calm' && lines ? `მზადაა · ${lines} ხაზი აქტიური` : null
+  const status = data && records === 0 && mood === 'calm' && lines ? `მზადაა · ${lines} ხაზი აქტიური` : null
   return { mood, status, pending, late, loss, records, ready: !!data, toasts, dismiss, nudge }
 }

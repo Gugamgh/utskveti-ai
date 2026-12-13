@@ -8,21 +8,17 @@ import PinScreen from './components/PinScreen.jsx'
 import useFactoryPulse from './useFactoryPulse.js'
 import Dashboard from './pages/Dashboard.jsx'
 import Records from './pages/Records.jsx'
-import NewRecord from './pages/NewRecord.jsx'
 import Orders from './pages/Orders.jsx'
-import Import from './pages/Import.jsx'
 import Approvals from './pages/Approvals.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Ask from './pages/Ask.jsx'
 
 const TABS = [
   { id: 'dashboard', label: 'მიმოხილვა', icon: 'dashboard', Page: Dashboard, main: true },
-  { id: 'new-record', label: 'ახალი ჩანაწერი', short: 'ჩანაწერი', icon: 'plus', Page: NewRecord, main: true },
   { id: 'records', label: 'ჩანაწერები', icon: 'records', Page: Records },
   { id: 'orders', label: 'შეკვეთები', icon: 'orders', Page: Orders, main: true },
   { id: 'approvals', label: 'დამტკიცებები', short: 'დამტკ.', icon: 'approvals', Page: Approvals, main: true },
-  { id: 'import', label: 'იმპორტი', icon: 'import', Page: Import },
-  { id: 'ask', label: 'კითხვა', icon: 'ask', Page: Ask },
+  { id: 'ask', label: 'კითხვა', icon: 'ask', Page: Ask, main: true },
   { id: 'onboarding', label: 'ახალი ქარხანა', icon: 'factory', Page: Onboarding },
 ]
 

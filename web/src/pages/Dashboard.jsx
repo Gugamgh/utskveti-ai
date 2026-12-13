@@ -5,26 +5,35 @@ import { api, date, gel, num } from '../api.js'
 import AlertList from '../components/AlertList.jsx'
 import CountUp from '../components/CountUp.jsx'
 import Icon from '../components/Icon.jsx'
-import IncidentBanner, { clock, elapsedMs } from '../components/IncidentBanner.jsx'
 import Mascot from '../components/Mascot.jsx'
 import WhatsAppDemo from '../components/WhatsAppDemo.jsx'
-import { Bars, Button, Loading, Panel, Switch, VerifiedPill } from '../components/ui.jsx'
+import { Bars, Loading, Panel, Switch, VerifiedPill } from '../components/ui.jsx'
 import usePoll from '../usePoll.js'
 
 const DAYS = 14
 
 async function load(cid) {
-  const [config, report, alerts, stock, prs, orders, downtime, losses] = await Promise.all([
+  const [config, report, alerts, stock, prs, orders, losses] = await Promise.all([
     api.config(cid),
     api.dailyReport(cid),
     api.alerts(cid, 8),
     api.stock(cid),
     api.purchaseRequests(cid),
     api.orders(cid).catch(() => null), // older backend without orders → tile hidden
-    api.analytics(cid, 'downtime_reasons', { days: DAYS }),
     api.analytics(cid, 'losses_by', { group_by: 'line', days: DAYS }),
   ])
-  return { config, report, alerts, stock, prs, orders, downtime, losses }
+  return { config, report, alerts, stock, prs, orders, losses }
+}
+
+// The demo shows the pitch's four modules; line stops („ავარია“ / „ჩაირთო“) stay out of the web panel.
+function downtimeMetric(config) {
+  const key = config.report_fields.find((f) => f.role === 'downtime_hours')?.key
+  return config.metrics.find((m) => key && m.formula.trim() === key)?.id
+}
+
+const withoutStops = (alerts, config) => {
+  const dm = downtimeMetric(config)
+  return alerts.filter((a) => a.kind !== 'incident' && (!dm || a.metric !== dm))
 }
 
 const LOSS_GROUPS = [
@@ -49,48 +58,27 @@ function currentShift(shifts = []) {
   })
 }
 
-// ticks once a second, only while something on screen is counting
-function useNow(active) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    if (!active) return undefined
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [active])
-  return now
-}
-
-function LineCard({ line, norms, metrics, loss, share, incident, now, i }) {
+function LineCard({ line, norms, metrics, loss, share, i }) {
   const reduce = useReducedMotion()
-  const stopped = !!incident
-  const ms = stopped ? elapsedMs(incident.started_at, now) : 0
-  const lost = stopped ? (ms / 3_600_000) * (incident.cost_per_hour_gel ?? 0) : 0
   const hot = share >= 0.5 && loss > 0
   return (
     <motion.li
       initial={reduce ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: reduce ? 0 : 0.15 + i * 0.08, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className={`relative min-w-0 rounded-2xl border p-4 transition-colors duration-300 ${stopped ? 'border-[#e0312a] bg-[#7a1410]/45 shadow-[0_0_28px_rgb(224_49_42/0.35)]' : 'border-white/10 bg-white/5'}`}
+      className="relative min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="display text-xl text-white">{line.name}</span>
-        <span className={`flex items-center gap-1.5 text-xs font-semibold ${stopped ? 'text-[#ffb3a7]' : 'text-[#7fd6c4]'}`}>
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-[#7fd6c4]">
           <span className="relative flex h-2 w-2">
-            <span className={`live-ping absolute inline-flex h-full w-full rounded-full ${stopped ? 'bg-[#e0312a]' : 'bg-[#2fb39a]'}`} />
-            <span className={`relative inline-flex h-2 w-2 rounded-full ${stopped ? 'bg-[#e0312a]' : 'bg-[#2fb39a]'}`} />
+            <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-[#2fb39a]" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#2fb39a]" />
           </span>
-          {stopped ? 'გაჩერებულია' : 'მუშაობს'}
+          მუშაობს
         </span>
       </div>
 
-      {stopped ? (
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-          <span className="gauge num text-3xl text-white">{clock(ms)}</span>
-          <span className="gauge num text-3xl text-[#ffb08a]">{lost < 1000 ? `${num(lost, 2)} ₾` : gel(lost)}</span>
-          {incident.reason && <span className="w-full truncate text-xs text-[#ffd9d2]">{incident.reason}</span>}
-        </div>
-      ) : (
         <p className="mt-1.5 truncate text-xs text-concrete-300">
           {norms.length
             ? norms.map((n) => {
@@ -100,7 +88,6 @@ function LineCard({ line, norms, metrics, loss, share, incident, now, i }) {
               }).join(' · ')
             : 'ნორმა არ არის მითითებული'}
         </p>
-      )}
 
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <span className="text-concrete-500">{DAYS} დღე:</span>
@@ -113,15 +100,15 @@ function LineCard({ line, norms, metrics, loss, share, incident, now, i }) {
   )
 }
 
-function LineStrip({ config, losses, incidents }) {
-  const now = useNow(incidents.length > 0)
+function LineStrip({ config, losses }) {
   const lines = config.lines ?? []
   if (!lines.length) return null
   const week = losses.reduce((s, r) => s + r.impact_gel, 0)
   // norms that apply to a line: its own first, then factory-wide; two are enough for a card
+  const dm = downtimeMetric(config)
   const normsFor = (id) => {
-    const own = config.norms.filter((n) => n.line === id && !n.product)
-    const all = config.norms.filter((n) => !n.line && !n.product && !own.some((o) => o.metric === n.metric))
+    const own = config.norms.filter((n) => n.line === id && !n.product && n.metric !== dm)
+    const all = config.norms.filter((n) => !n.line && !n.product && n.metric !== dm && !own.some((o) => o.metric === n.metric))
     return [...own, ...all].slice(0, 2)
   }
   return (
@@ -137,8 +124,6 @@ function LineStrip({ config, losses, incidents }) {
             metrics={config.metrics}
             loss={loss}
             share={week ? loss / week : 0}
-            incident={incidents.find((x) => x.line === l.id)}
-            now={now}
           />
         )
       })}
@@ -146,14 +131,14 @@ function LineStrip({ config, losses, incidents }) {
   )
 }
 
-function Hero({ config, report, losses, alerts, incidents, pending, lateOrders, low, go }) {
+function Hero({ config, report, losses, alerts, pending, lateOrders, low, go }) {
   const reduce = useReducedMotion()
   const loss = report.impact_gel_total
   const empty = report.records === 0
   const week = losses.reduce((s, r) => s + r.impact_gel, 0)
   const worst = [...losses].sort((a, b) => b.impact_gel - a.impact_gel)[0]
   const critical = alerts.some((a) => a.severity === 'critical' && a.created_at?.slice(0, 10) === report.date)
-  const mood = incidents.length || critical ? 'critical' : empty ? 'calm' : loss > 0 ? 'alert' : 'calm'
+  const mood = critical ? 'critical' : empty ? 'calm' : loss > 0 ? 'alert' : 'calm'
   const shift = currentShift(config.shifts)
   const output = report.output.map((o) => `${num(o.qty, 0)} ${o.unit}`).join(' · ')
 
@@ -212,14 +197,10 @@ function Hero({ config, report, losses, alerts, incidents, pending, lateOrders, 
           )}
 
           {empty ? (
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Button variant="flame" onClick={() => go?.('new-record')}><Icon name="plus" /> ჩანაწერის დამატება</Button>
-              <span className="text-sm text-concrete-500">დღეს 0 ჩანაწერი · ველოდებით ცვლის ანგარიშს</span>
-            </div>
+            <p className="mt-5 max-w-md text-concrete-300">დღეს 0 ჩანაწერი · ველოდებით ცვლის ანგარიშს WhatsApp-ში</p>
           ) : (
             <p className="mt-3 max-w-xl text-concrete-300">
-              {output && <>დღევანდელი გამოშვება: <b className="num text-white">{output}</b>. </>}
-              {report.downtime_hours > 0 && <>გაჩერება <b className="num text-white">{downtime(report.downtime_hours)}</b>.</>}
+              {output && <>დღევანდელი გამოშვება: <b className="num text-white">{output}</b>.</>}
             </p>
           )}
 
@@ -243,7 +224,7 @@ function Hero({ config, report, losses, alerts, incidents, pending, lateOrders, 
         )}
       </div>
 
-      <LineStrip config={config} losses={losses} incidents={incidents} />
+      <LineStrip config={config} losses={losses} />
 
       {/* action strip */}
       <div className="relative grid grid-cols-1 border-t border-white/10 sm:grid-cols-3">
@@ -292,8 +273,9 @@ function ChartTip({ active, payload, label, m, normMax, normMin }) {
 }
 
 function TrendCard({ cid, config }) {
-  const metrics = config.metrics
-  const [metric, setMetric] = useState(config.norms[0]?.metric ?? metrics[0]?.id)
+  const dm = downtimeMetric(config)
+  const metrics = config.metrics.filter((x) => x.id !== dm)
+  const [metric, setMetric] = useState(config.norms.find((n) => n.metric !== dm)?.metric ?? metrics[0]?.id)
   const { data: trend, error } = usePoll(
     () => (metric ? api.analytics(cid, 'metric_trend', { metric, days: DAYS }) : Promise.resolve(null)),
     [cid, metric],
@@ -466,17 +448,8 @@ function Silo({ s, i }) {
 
 /* ---------- page ---------- */
 
-// under an hour in minutes: a 40-second breakdown is 0,01 h and would read „0 სთ“
-const downtime = (h) => {
-  const min = h * 60
-  if (min < 1) return '<1 წთ'
-  return min < 60 ? `${Math.round(min)} წთ` : `${num(h)} სთ`
-}
-
 export default function Dashboard({ cid, go }) {
   const { data, error } = usePoll(() => load(cid), [cid])
-  const [incidents, setIncidents] = useState([]) // active stops, shared by the red banner and the line cards
-  useEffect(() => setIncidents([]), [cid])
   // Alerts seen on the first load are "old"; anything arriving later is highlighted (stage moment).
   const seen = useRef(null)
   const fresh = useRef(new Map())
@@ -494,45 +467,34 @@ export default function Dashboard({ cid, go }) {
 
   if (error) return <p className="rounded-xl bg-red-100 p-3 text-red-800">{error}</p>
   if (!data) return <Loading />
-  const { config, report, alerts, stock, prs, orders, downtime, losses } = data
+  const { config, report, stock, prs, orders, losses } = data
+  const alerts = withoutStops(data.alerts, config)
   const pending = prs.filter((p) => p.status === 'pending').length
   const low = stock.filter((s) => s.below_min).length
   const lateOrders = orders?.filter((o) => o.status === 'late').length ?? 0
-  const downtimeTotal = downtime.reduce((s, d) => s + d.hours, 0)
   const isFresh = (a) => Date.now() - (fresh.current.get(a.id) ?? 0) < FRESH_MS
   const freshShown = alerts.filter(isFresh).length
 
   return (
     <div className="grid gap-5 sm:gap-6">
-      <IncidentBanner cid={cid} onActive={setIncidents} />
-      <Hero config={config} incidents={incidents} report={report} losses={losses} alerts={alerts} pending={pending} lateOrders={lateOrders} low={low} go={go} />
+      <Hero config={config} report={report} losses={losses} alerts={alerts} pending={pending} lateOrders={lateOrders} low={low} go={go} />
 
       <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
         <TrendCard cid={cid} config={config} />
         <LossesCard cid={cid} />
       </div>
 
-      <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
-        <Panel
-          className="lg:col-span-2"
-          delay={0.15}
-          title="ბოლო გაფრთხილებები"
-          aside={freshShown > 0 && (
-            <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="rounded-full bg-flame px-3 py-1 text-sm font-semibold text-concrete-900">
-              {freshShown} ახალი
-            </motion.span>
-          )}
-        >
-          <AlertList alerts={alerts} highlight={isFresh} />
-        </Panel>
-        <Panel title="გაჩერების მიზეზები" delay={0.2} aside={downtime.length > 0 && <span className="gauge text-2xl text-concrete-900">{num(downtimeTotal)} სთ</span>}>
-          <Bars
-            color="bg-hat"
-            empty="გაჩერება არ დაფიქსირებულა."
-            items={downtime.map((d) => ({ key: d.reason, label: d.reason, value: d.hours, text: `${num(d.hours)} სთ`, sub: `${d.count}-ჯერ · ${DAYS} დღე` }))}
-          />
-        </Panel>
-      </div>
+      <Panel
+        delay={0.15}
+        title="ბოლო გაფრთხილებები"
+        aside={freshShown > 0 && (
+          <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="rounded-full bg-flame px-3 py-1 text-sm font-semibold text-concrete-900">
+            {freshShown} ახალი
+          </motion.span>
+        )}
+      >
+        <AlertList alerts={alerts} highlight={isFresh} />
+      </Panel>
 
       <Panel title="საწყობი" delay={0.25} aside={<span className="text-sm text-concrete-500">წყვეტილი ხაზი — მინიმალური ნაშთი</span>}>
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-x-4 gap-y-6">
