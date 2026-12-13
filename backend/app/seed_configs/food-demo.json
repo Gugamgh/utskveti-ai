@@ -32,7 +32,7 @@
     {"key": "scrap_kg", "label": "ბრაკი", "type": "number", "unit": "კგ", "required": false, "hint": "დაზიანებული ან გადაგდებული პროდუქცია, 0 თუ არ იყო"},
     {"key": "oats_kg", "label": "შვრია", "type": "number", "unit": "კგ", "consumes": "oats"},
     {"key": "fruit_kg", "label": "ჩირი", "type": "number", "unit": "კგ", "consumes": "dried_fruit"},
-    {"key": "choc_kg", "label": "შოკოლადი", "type": "number", "unit": "კგ", "consumes": "chocolate", "required": false},
+    {"key": "choc_kg", "label": "შოკოლადი", "type": "number", "unit": "კგ", "consumes": "chocolate"},
     {"key": "film_m", "label": "შესაფუთი ფირი", "type": "number", "unit": "მ", "consumes": "film", "required": false},
     {"key": "downtime_h", "label": "გაჩერება", "type": "number", "unit": "სთ", "required": false, "role": "downtime_hours", "hint": "საათებში: 45 წუთი = 0.75; 0 თუ არ გაჩერებულა"},
     {"key": "downtime_reason", "label": "გაჩერების მიზეზი", "type": "enum", "required": false, "role": "downtime_reason",

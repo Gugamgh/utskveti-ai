@@ -327,12 +327,13 @@ def resolve_incident(cid: str, iid: int):
             raise HTTPException(409, "already resolved")
         now = db.now()
         conn.execute("UPDATE incidents SET resolved_at = ? WHERE id = ?", (now, iid))
-        inc = engine.to_incident(conn.execute("SELECT * FROM incidents WHERE id = ?", (iid,)).fetchone(), cfg)
+        row = conn.execute("SELECT * FROM incidents WHERE id = ?", (iid,)).fetchone()
+        inc = engine.to_incident(row, cfg)
         engine.insert_alert(conn, cid, None, dict(
             kind="incident", severity="warning", metric="downtime", value=inc["duration_min"], limit=None,
             impact_gel=inc["loss_gel"],
-            message=f"ჩაირთო · {inc['line_name']} · გაჩერება {engine.fmt(inc['duration_min'])} წთ"
-                    + (f" → {engine.fmt(inc['loss_gel'])} ₾" if inc["loss_gel"] else "")), now)
+            message=f"ჩაირთო · {inc['line_name']} · გაჩერება {engine.fmt_duration(engine.incident_minutes(row))}"
+                    + (f" → {engine.fmt(inc['loss_gel'], 2)} ₾" if inc["loss_gel"] else "")), now)
         return inc
 
 
