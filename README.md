@@ -1,153 +1,186 @@
-# Uwyveta AI
+# Utskveta AI (უწყვეტა AI)
 
-**უწყვეტი მონაცემები საამქროდან დირექტორამდე.**
+**Factory floor data, straight to the director. Operators report shifts on WhatsApp in plain Georgian; Utskveta AI turns every report into losses in GEL, stock levels and purchase requests within seconds.**
 
-ნებისმიერ ქარხანას 10 წუთში აერთებთ. საამქრო WhatsApp-ში წერს, დირექტორი დანაკარგს ლარებში იმავე წუთს ხედავს.
+| | |
+|---|---|
+| 🎤 **Interactive pitch deck** | **[utskveta.netlify.app](https://utskveta.netlify.app/#1)** |
+| 🖥️ **Live demo (director's dashboard)** | [utskveta.netlify.app/demo](https://utskveta.netlify.app/demo/). The frontend is always live on Netlify; the backend runs on demand, so outside scheduled demos the dashboard shows "server unreachable". Watch the walkthrough below instead. |
+| 📄 **License** | [MIT](LICENSE) |
 
-HACKTORY · 12–13 დეკემბერი 2026 · ქუთაისის ტექნოპარკი · გამოწვევები **#1** (საწარმოო ხაზის მონაცემების
-ავტომატური აღრიცხვა) და **#5** (ქართულ პრაქტიკაზე მორგებული მართვის სისტემა).
-
-Kutaisi magaria 🏭
+> 🇬🇪 **მოკლედ:** უწყვეტა AI ქარხნის ცვლის მონაცემებს WhatsApp-იდან პირდაპირ დირექტორამდე მიიტანს. ოპერატორი ჩვეულებრივ ქართულად წერს, სისტემა წამებში ითვლის დანაკარგს ლარებში, მარაგს და შესყიდვის მოთხოვნებს. AI მხოლოდ ენას ამუშავებს; ყველა ციფრს კოდი ითვლის.
 
 ---
 
-## როგორ მუშაობს
+## See it in action
 
-```
-დირექტორი აღწერს ქარხანას ──► AI ონბორდინგი ──► კონფიგი (ხაზები, პროდუქცია, ველები, ნორმები, ფასები)
-                                                        │
-ოპერატორი WhatsApp-ში წერს ──► AI პარსერი ──► ✅ დადასტურება ──► წესების ძრავი (Python)
-                                                        │
-                    ┌───────────────────────────────────┼──────────────────────────────┐
-             ₾ გაფრთხილება               მარაგი → შესყიდვის მოთხოვნა          დღიური ანგარიში
-          დირექტორის WhatsApp-ში              (დამტკიცება ღილაკით)           WhatsApp + ვებ პანელი
-```
+<!-- Replace with your 60-second walkthrough: [![Watch the demo](docs/media/demo-thumbnail.png)](https://www.loom.com/share/...) -->
+> 🎬 **60-second walkthrough:** *coming soon*: operator report on WhatsApp → director alert → dashboard → purchase approval.
 
-- **AI ონბორდინგი.** ქარხნის აღწერიდან ან Excel-იდან Gemini ავსებს ერთ ფიქსირებულ მეტა-სქემას.
-  ამიტომ ერთი და იგივე კოდი მუშაობს ცემენტზეც, კაბელზეც და ავეჯზეც.
-- **WhatsApp ბოტი.** ოპერატორი თავისუფლად წერს ან ხმოვან შეტყობინებას აგზავნის. ბოტი თვითონ კითხულობს,
-  რა აკლია, და ჩანაწერს დადასტურების შემდეგ ინახავს.
-- **წესების ძრავი.** მეტრიკები, ნორმიდან გადახრა ლარებში, მარაგი და შესყიდვის მოთხოვნები.
-  ყველა რიცხვს კოდი ითვლის. **LLM რიცხვებს არასოდეს ითვლის.**
-- **კითხვა ქართულად.** „რატომ გაიზარდა ხარჯი ამ კვირაში?“ Gemini მხოლოდ წინასწარ დაწერილ
-  ანალიტიკურ ფუნქციებს იძახებს, ამიტომ პასუხის ციფრები ბაზიდან მოდის.
-
-დეტალური შეთანხმება ნაწილებს შორის (სქემა, API, ფუნქციები): **[CONTRACT.md](CONTRACT.md)**.
-
-## სტრუქტურა
-
-| საქაღალდე | რა არის | ვინ |
+<!-- Screenshots: save them in docs/media/ and uncomment.
+| Operator on WhatsApp | Director's dashboard | Purchase approval |
 |---|---|---|
-| `backend/` | FastAPI + SQLite, წესების ძრავი, ანალიტიკა, სადემონსტრაციო მონაცემები | CC1 |
-| `ai/` | Gemini: პარსერი, ონბორდინგი, კითხვა-პასუხი | CC2 |
-| `bot/` | WhatsApp ბოტი (Meta Cloud API ვებჰუკი) | CC2 |
-| `web/` | React + Vite + Tailwind + Recharts, დირექტორის პანელი | CC3 |
-| `data/` | SQLite ბაზა (git-ში არ შედის) | — |
+| ![WhatsApp report](docs/media/whatsapp.png) | ![Dashboard](docs/media/dashboard.png) | ![Approval](docs/media/approvals.png) |
+-->
 
-თითო საქაღალდეზე თითო Claude Code მუშაობს. წესები [CLAUDE.md](CLAUDE.md)-შია.
+---
 
-## გაშვება
+## The problem
 
-საჭიროა: **Python 3.11+**, **Node.js 20+**, Gemini API key, Meta-ს დეველოპერის აპლიკაცია WhatsApp-ით,
-[cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) (ან ngrok).
+In most small and mid-size factories in Georgia, the shift report still lives on paper. An operator fills in a logbook; someone retypes it into Excel days later; the accountant recounts raw-material usage; the director phones the floor to find out what happened. By the time anyone sees that scrap doubled on line 2, the money is already gone.
 
-### 1. პარამეტრები
+Off-the-shelf MES and ERP systems don't solve this. They are expensive, take months to configure, need trained staff at a terminal, and are rarely localized for Georgian practice.
+
+## How Utskveta AI solves it
+
+1. **Operators keep using WhatsApp.** No app, no login, no training. They write (or send a voice note) the way they'd text a colleague: *"Line 2, day shift: 18,400 snack bars, 38 kg scrap."*
+2. **AI understands; it never calculates.** Gemini turns the message into a structured record, asks for anything missing (*"How much chocolate was used?"*) and waits for the operator to confirm with one tap.
+3. **A deterministic rules engine does the math.** Metrics, deviation from norms in GEL, mass balance, stock depletion by recipe. Every number on screen is traceable to code, not to a language model.
+4. **The director gets answers, not spreadsheets.** A WhatsApp alert the moment a line drifts off norm (*"Line 2: scrap 3.97 %, norm ≤ 1.5 → +408 ₾"*), a live web dashboard, and plain-language Q&A over the factory's data.
+5. **Stock replenishes itself.** When a raw material drops below its minimum, a purchase request is drafted automatically and the director approves it with one click.
+6. **Any factory in about 10 minutes.** The director describes the factory in words (or uploads an existing Excel/1C export); AI drafts a configuration of lines, products, report fields, norms and prices. The same code runs a snack-bar line, a cement mill or a cable plant.
+
+**Why it matters:** the data is entered once, by the person who has it, at the moment it happens. Losses that used to surface at month-end surface during the shift.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Floor["Factory floor"]
+        OP["👷 Operator<br/>WhatsApp"]
+    end
+    subgraph Office["Management"]
+        DIR_WA["👔 Director<br/>WhatsApp"]
+        DIR_WEB["👔 Director<br/>Web dashboard"]
+    end
+
+    META["Meta WhatsApp<br/>Cloud API"]
+    NETLIFY["Netlify<br/>pitch deck + React app<br/>/api/* proxy"]
+
+    subgraph Server["Utskveta server (Python)"]
+        BOT["bot/<br/>FastAPI webhook<br/>conversation flow"]
+        AI["ai/<br/>parser · onboarding<br/>Q&A · importer"]
+        API["backend/<br/>FastAPI REST API"]
+        ENGINE["Rules engine<br/>formulas · norms · GEL<br/>stock · purchase requests"]
+        DB[("SQLite")]
+    end
+
+    GEMINI["Google Gemini"]
+
+    OP <--> META
+    DIR_WA <--> META
+    META <-->|webhook| BOT
+    BOT --> AI
+    AI <-->|language only| GEMINI
+    BOT -->|confirmed record| API
+    DIR_WEB --> NETLIFY -->|/api| API
+    API --> ENGINE --> DB
+    API -->|Q&A tool calls| AI
+```
+
+| Layer | Folder | Stack | Responsibility |
+|---|---|---|---|
+| Rules engine & API | [`backend/`](backend) | FastAPI, SQLite, Pydantic | Factory configs, records, metric formulas, norms → GEL, stock, purchase requests, orders, analytics, CSV export |
+| AI | [`ai/`](ai) | Google Gemini (`google-genai`) | Message → record parser (text, voice), factory onboarding, spreadsheet column mapping, Q&A |
+| WhatsApp bot | [`bot/`](bot) | FastAPI, httpx, Meta Cloud API | Webhook, conversation state, confirmations, director alerts, daily report |
+| Web | [`web/`](web) | React 18, Vite, Tailwind v4, Recharts, Motion | Director's dashboard, records, orders, approvals, Q&A, onboarding |
+| Pitch | [`pitch/`](pitch) | Three.js, GSAP | Interactive 3D pitch deck |
+
+**One design principle drives the AI layer: the LLM never produces a number.**
+- **Parsing:** Gemini fills a JSON Schema generated from the factory's own config, so it can only return fields that exist. The engine validates every value before anything is saved.
+- **Q&A:** Gemini can only call a fixed set of analytics functions (losses by line, top deviations, stock, …). It phrases the answer; the figures come from the database.
+- **Onboarding:** Gemini fills a single fixed meta-schema ([`CONTRACT.md`](CONTRACT.md)), which is why one codebase serves any factory type.
+
+The full API and config schema are in **[CONTRACT.md](CONTRACT.md)**. With the backend running, interactive API docs are at `http://127.0.0.1:8000/docs`.
+
+---
+
+## Quickstart
+
+**Requirements:** Python 3.11+, Node.js 20+. Optional: a [Gemini API key](https://aistudio.google.com/apikey) (parsing, Q&A, onboarding) and a Meta developer app with WhatsApp (live bot).
+
+### 1. Configure
 
 ```bash
 cp .env.example .env
 ```
 
-`.env`-ში ჩაწერეთ:
-- `GEMINI_API_KEY` ([Google AI Studio](https://aistudio.google.com/apikey));
-- `WHATSAPP_TOKEN` და `WHATSAPP_PHONE_NUMBER_ID` (იხ. ქვემოთ, „WhatsApp-ის მომზადება“);
-- `DIRECTOR_PHONE`: დირექტორის ნომერი ქვეყნის კოდით, მხოლოდ ციფრები (მაგ. `9955XXXXXXXX`).
+Every variable is documented in [`.env.example`](.env.example). Without `WHATSAPP_TOKEN` the bot runs in **dry-run mode**: it logs outgoing messages and shows them at `http://127.0.0.1:8001/outbox`, which is enough for local development.
 
-`WHATSAPP_TOKEN`-ის გარეშე ბოტი **dry-run** რეჟიმში მუშაობს: შეტყობინებებს არ აგზავნის, ლოგავს და
-აჩვენებს http://127.0.0.1:8001/outbox-ზე. ლოკალური ტესტისთვის ეს საკმარისია.
-
-### 2. Python
+### 2. Backend
 
 ```bash
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt        # Windows: .venv/Scripts/python
+.venv/bin/python -m backend.app.seed                       # demo factories with 14 days of history
+.venv/bin/python -m uvicorn backend.app.main:app --reload  # http://127.0.0.1:8000/docs
 ```
 
-(macOS/Linux-ზე `.venv/Scripts/python`-ის ნაცვლად `.venv/bin/python`.)
-
-### 3. ბექენდი
-
-```bash
-.venv/Scripts/python -m backend.app.seed
-.venv/Scripts/python -m uvicorn backend.app.main:app --reload
-```
-
-`seed` ბაზას თავიდან ქმნის და ცემენტის ქარხნის 14 დღის სადემონსტრაციო ისტორიას ავსებს.
-`--all`-ით კაბელის ქარხნის კონფიგიც ემატება. API-ს დოკუმენტაცია: http://127.0.0.1:8000/docs
-
-### 4. WhatsApp ბოტი
-
-```bash
-.venv/Scripts/python -m uvicorn bot.main:app --port 8001
-```
-
-Meta-ს შეტყობინებები საჯარო HTTPS მისამართზე უნდა მოუვიდეს, ამიტომ მეორე ტერმინალში გაუშვით გვირაბი:
-
-```bash
-cloudflared tunnel --url http://localhost:8001
-```
-
-ის დაბეჭდავს მისამართს, მაგ. `https://xxxx.trycloudflare.com`. ვებჰუკის URL იქნება
-`https://xxxx.trycloudflare.com/webhook`. **გვირაბის ყოველ გადატვირთვაზე მისამართი იცვლება** და
-Meta-ში თავიდან უნდა ჩაიწეროს.
-
-#### WhatsApp-ის მომზადება (ერთხელ)
-
-1. [developers.facebook.com](https://developers.facebook.com/apps) → შექმენით აპლიკაცია (Business) → დაამატეთ **WhatsApp**.
-2. **API Setup** გვერდზე Meta უფასო **სატესტო ნომერს** გაძლევთ. აქედან აიღეთ `Phone number ID` და access token.
-   დროებითი token მალე იწურება. დემოსთვის შექმენით მუდმივი token **System user**-ით (Business Settings → Users → System users).
-3. **To** ველში დაამატეთ და კოდით დაადასტურეთ ის ნომრები, რომლებიც ბოტს მისწერენ (დირექტორი, ოპერატორები). სატესტო ნომერზე მაქსიმუმ 5 ნომერია.
-4. **Configuration → Webhook:** Callback URL = `https://…/webhook`, Verify token = `.env`-ის `WHATSAPP_VERIFY_TOKEN`.
-   შემდეგ გამოიწერეთ **messages** ველი.
-5. App settings → Basic → **App secret** ჩაწერეთ `WHATSAPP_APP_SECRET`-ში. ეს ჩართავს ვებჰუკის ხელმოწერის შემოწმებას.
-
-> **24 საათის წესი:** WhatsApp თავისუფალ შეტყობინებებს მხოლოდ იმ ადამიანს უგზავნის, ვინც ბოლო 24 საათში მოგწერათ.
-> დემომდე დირექტორის ტელეფონიდან ბოტს ერთხელ მისწერეთ (მაგ. „გამარჯობა“), თორემ გაფრთხილებები არ მივა.
-
-ბრძანებები ჩატში: **„ანგარიში“** (დღის ანგარიში), **„გაუქმება“** (ჩანაწერის გაუქმება), **„დახმარება“**.
-დირექტორის ნებისმიერი სხვა ტექსტი კითხვად ითვლება.
-
-### 5. ვები
+### 3. Web dashboard
 
 ```bash
 cd web
 npm install
-npm run dev
+npm run dev            # http://localhost:5173, /api is proxied to the backend
 ```
 
-გახსენით http://localhost:5173
+### 4. WhatsApp bot (optional)
 
-## დემოს სცენარი (~3 წუთი)
+```bash
+.venv/bin/python -m uvicorn bot.main:app --port 8001
+cloudflared tunnel --url http://localhost:8001             # public HTTPS URL for Meta
+```
 
-აპლიკაცია იხსნება **დემო კვების საწარმოთი** (სნეკბარის ხაზი), მეორე ქარხანა **ცემენტია**.
+In your Meta app go to **WhatsApp → Configuration → Webhook**, set the Callback URL to `https://<tunnel>/webhook` and the Verify token to your `WHATSAPP_VERIFY_TOKEN`, then subscribe to **messages**. Use a **System User** token so it doesn't expire after 24 hours. Quick-tunnel URLs change on every restart.
 
-1. **ავარია შუა ცვლაში:** მუშა წერს „ავარია: ხაზი 2 გაჩერდა, შეფუთვის კვანძი გაიჭედა“.
-   დირექტორს მაშინვე მოსდის 🔴 სიგნალი, ვებ პანელზე ინთება წითელი ბანერი ლაივ ტაიმერით და მზარდი ₾ ზარალით.
-2. **ხაზი ჩაირთო:** მუშა წერს „ჩაირთო“ — ტაიმერი ჩერდება, წუთები და ზარალი ინახება.
-3. **ცვლის ანგარიში:** „ხაზი 2, დღის ცვლა — გამოვიდა 18 400 ცალი სნეკბარი, 38 კგ ბრაკი“.
-   ბოტი კითხულობს ნედლეულს („შვრია 536, ჩირი 345, შოკოლადი 77“), გაჩერება ავარიიდან თვითონ ივსება, ✅.
-4. **დირექტორს მოდის:** „ხაზი 2: ბრაკი 3,97 %, ნორმა ≤ 1,5 → +408 ₾“ და შოკოლადის შესყიდვა ღილაკით „დამტკიცება“.
-   მასის ბალანსი (ნედლეული = პროდუქცია + ბრაკი, ±3 %) სწორია, ამიტომ 🔍 გაფრთხილება არ მოდის.
-5. **კითხვა:** „რომელ ხაზზე ვკარგავთ ყველაზე მეტს ბოლო 2 კვირაში?“ → ხაზი 2, ≈ 6 030 ₾ (87,6 %).
-6. **ზოგადობა:** „ქარხანა 2“ — იგივე ბოტი ცემენტის ქარხნისთვის: „წისქვილი 2, ღამის ცვლა, 410 ტ M500,
-   14 200 კვტსთ, კლინკერი 390, თაბაშირი 20“ → „ენერგია 34,63 კვტსთ/ტ → +324 ₾“.
+### 5. Connect the hosted frontend to your backend
 
-> სადემონსტრაციო ციფრები ილუსტრაციულია და რომელიმე კონკრეტული კომპანიის მონაცემებს არ ასახავს.
+The Netlify site forwards `/api/*` to the `BACKEND_URL` environment variable at build time ([`web/scripts/netlify-site.mjs`](web/scripts/netlify-site.mjs)).
 
-## როადმეპი
+1. Expose the backend: `cloudflared tunnel --url http://localhost:8000`, or deploy it with the included [`render.yaml`](render.yaml) blueprint.
+2. In Netlify go to **Site configuration → Environment variables** and set `BACKEND_URL=https://<your-backend>` (no trailing slash).
+3. Trigger a redeploy. The build log should print `/api → https://<your-backend>`.
 
-- Excel/1C იმპორტი AI-ით სვეტების ამოცნობით (`POST /import`, ჯერ TODO).
-- ქაღალდის ჟურნალის ფოტოს ამოკითხვა.
-- შეკვეთების სტატუსი და წარმოების დაგეგმვა (გამოწვევა #3).
-- სენსორის მონაცემები და პროგნოზული ტექმომსახურება (გამოწვევა #4).
-- ბუღალტერია, RS.ge ზედნადებები.
-- WhatsApp-ის ბიზნეს-ვერიფიკაცია და დამტკიცებული შაბლონები 24 საათის ფანჯრის მიღმა შეტყობინებებისთვის.
+> 🔒 Set `WEB_PIN` whenever the backend is reachable from the internet; otherwise anyone with the URL can read and write data.
+
+### Tests
+
+```bash
+.venv/bin/python -m backend.tests.test_smoke
+```
+
+---
+
+## Roadmap
+
+**Built today (working end to end)**
+- ✅ WhatsApp shift reports in free Georgian text or voice, with follow-up questions and one-tap confirmation
+- ✅ Config-driven rules engine: metric formulas, norms, deviation in GEL, mass balance
+- ✅ Stock tracking by recipe → automatic purchase requests → one-click approval
+- ✅ Director alerts and a daily report on WhatsApp; a live web dashboard
+- ✅ Plain-language Q&A grounded in analytics functions
+- ✅ AI onboarding from a text description; Excel/1C column mapping; CSV export for accounting
+- ✅ Three demo factories (food, cement, cable) on the same codebase
+
+**Next milestones**
+- ☁️ Always-on cloud backend (Postgres, managed secrets, permanent WhatsApp number)
+- 🏢 Multi-tenant accounts, roles and authentication beyond a shared PIN
+- 📒 Accounting integrations (1C, RS.ge waybills) beyond CSV export
+- 📷 Reading photographed paper logbooks
+- 📡 Sensor and meter integration for automatic readings and predictive maintenance
+- ✉️ WhatsApp Business verification and approved templates for messages outside the 24-hour window
+- 🧪 Pilot with partner factories to measure loss reduction against a baseline
+
+---
+
+## Project origin
+
+Utskveta AI started at **HACKTORY 2026** (Kutaisi Technopark, 12–13 December 2026), built by **Team 8DEX** for challenges #1 (automated production-line data capture) and #5 (a management system adapted to Georgian practice). Hackathon working notes are kept in [`docs/archive/`](docs/archive).
+
+> Demo figures are illustrative and do not represent any real company's data.
+
+## License
+
+[MIT](LICENSE) © 2026 Team 8DEX
